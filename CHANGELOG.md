@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **The push guard installs in a new project again** (R76): it took `` `/kickoff` ``, inside the template's Own remotes parenthesis, for a remote, and refused to install. The template line is fixed. The guard reads each `project.md` › Git line's values only after its label, the label's parenthesis and the next `:` (`**Label:**` too), and only the first such line; it still reads the 0.2.16 publish label, and a label line with no `:` left stops the install.
+- **The push guard installs in a new project again** (R76): the 0.2.17 template's Own remotes line had a `:` and `` `/kickoff` `` inside its parenthesis, and the guard read everything in backticks after the line's first `:`, so it took `/kickoff` for a remote and refused to install. The template line loses that `:`. The guard now reads each `project.md` › Git line after its label, the parenthesis right after it (any spacing) and the next `:`, so nothing inside the parenthesis is ever a value. It reads only the first line with a label, still reads the 0.2.16 label "Branches only the user pushes, besides main", and stops the install when a label line has no `:` left (a branch that publishes read as none would skip the check against the free ones).
 
 ## 0.2.17
 - **Each project's own push rules** (R75, `core/git.md` › Push): nothing about a project is written in the kit; each repo declares its rules in `project.md` › Git, and the push guard reads, validates and pins them.
