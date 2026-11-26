@@ -5,19 +5,8 @@
 # The kit's files the stub pins: what authorizes a push. A change to any stops Claude's pushes until install runs again.
 pinned="scripts/push-guard/hook.sh scripts/protected-push.sh scripts/common.sh"
 
-# line_values <label pattern> <label>: sets vals to the names in backticks on project.md › Git's first line starting
-# "- **<label pattern>", after the label, its parenthesis right after it and the first ":" past that; so a ":" or a
-# backticked word inside the parenthesis is never a value. A parenthesis holding a ")" cuts early (the template has
-# none). A label line with no ":" left stops: a branch that publishes read as none would skip the overlap check.
-# The Cloud remote line has the same shape, but only cloud_remote (git config) is read for it.
-line_values() {
-  vals=""
-  lv="$(sed -n "/^- \*\*$1/{p;q;}" "$local_dir/project.md" 2>/dev/null)"
-  [ -n "$lv" ] || return 0
-  lv="$(printf '%s\n' "$lv" | sed "s/^- \*\*$1//; s/^ *([^)]*)//")"
-  case "$lv" in *:*) ;; *) die "project.md › Git › $2: no \":\" after the label, so its values cannot be read: nothing installed" ;; esac
-  vals="$(printf '%s\n' "${lv#*:}" | grep -o '`[^`]*`' | tr -d '`' | tr '\n' ' ')"
-}
+# branches_on <label>: the names in backticks on project.md › Git's line that starts with "- **<label>"
+branches_on() { sed -n "s/^- \*\*$1[^:]*://p" "$local_dir/project.md" 2>/dev/null | head -n 1 | grep -o '`[^`]*`' | tr -d '`' | tr '\n' ' '; }
 
 # entry_ok <entry>: a branch name starting with a letter or digit, or <prefix>/* (one *, last, after a /: every
 # branch under the prefix, at any depth); one_of <entry>: a branch it covers (the entry itself, or one under the prefix)
@@ -34,9 +23,8 @@ overlap() { ov1="$(lower "$1")"; ov2="$(lower "$2")"; entry_matches "$ov1" "$ov2
 read_values() {
   main="$(sed -nE 's/^- \*\*(Shared m|M)ain branch:\*\* *`?([A-Za-z0-9._\/-]+).*/\2/p' "$local_dir/project.md" 2>/dev/null | head -n 1)"
   main="${main:-main}"
-  line_values 'Free branches\*\*' 'Free branches'; free="${vals% }"
-  line_values 'Branches that publish or deploy\*\*' 'Branches that publish or deploy'; publish="$vals"
-  line_values 'Branches only the user pushes[^*]*\*\*' 'Branches only the user pushes'; publish="$publish$vals"
+  free="$(branches_on 'Free branches\*\*')"; free="${free% }"
+  publish="$(branches_on 'Branches that publish or deploy\*\*')$(branches_on 'Branches only the user pushes')"
   branch_ok "$main" || die "project.md › Git names an unusual main branch: $(printf '%s' "$main" | plain)"
   for p in $publish; do
     entry_ok "$p" || die "project.md › Git: unusual branch that publishes $(printf '%s' "$p" | plain)"
@@ -52,7 +40,7 @@ read_values() {
       overlap "$b" "$p" && die "project.md › Git: free $b and $p, a branch that publishes, overlap: nothing installed"
     done
   done
-  line_values 'Own remotes\*\*' 'Own remotes'; own="$vals"
+  own="$(branches_on 'Own remotes\*\*')"
   trusted="origin"
   for x in $own; do
     remote_ok "$x" && [ "$x" != origin ] || die "project.md › Git › Own remotes: unusual remote $(printf '%s' "$x" | plain) (a remote's name, never origin)"
