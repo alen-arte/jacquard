@@ -124,4 +124,52 @@ for x in '`nosuch`' '`origin`' '`-p`' '`p/x`' '`p:x`'; do
   sc install; [ "$st" != 0 ] || fail "O3 install must refuse the own remote $x"
 done
 
+# P1 · The template's own lines, filled in: install reads only the values after the label's parenthesis
+tpl_line() { grep -m 1 -F -- "- **$1**" "$kit/templates/project/project.md" | sed "s|{{[^}]*}}|$2|"; }
+new_project p1
+git init -q --bare "$tmp/p1-personal.git"; git remote add personal "$tmp/p1-personal.git"
+{ printf '## Git\n\n- **Main branch:** main\n'; tpl_line 'Free branches' '`ux/*`'
+  tpl_line 'Branches that publish or deploy' '`release/*`'; tpl_line 'Own remotes' '`personal`'; } > .jacquard/project.md
+grep -c '^- \*\*' .jacquard/project.md | grep -qx 4 || fail "P1 setup: the template has the three lines"
+sc install; [ "$st" = 0 ] || fail "P1 install with the template's lines filled in ($out)"
+grep -qF "JQ_FREE='ux/*'" "$r/.git/hooks/pre-push" || fail "P1 the stub pins the free pattern alone"
+grep -Eq "JQ_URLS='origin=[0-9a-f]{64} personal=[0-9a-f]{64} '" "$r/.git/hooks/pre-push" || fail "P1 the stub pins origin and personal, and no other"
+pm_edit 's|`release/\*`|`ux/live`|'
+sc install; [ "$st" != 0 ] || fail "P1 the template's publish line is read: ux/live overlaps ux/*"
+
+# P2 · A label's parenthesis may hold a colon and backticked words: none of them is a value; no parenthesis reads the same
+new_project p2 'none'
+git init -q --bare "$tmp/p2-personal.git"; git remote add personal "$tmp/p2-personal.git"
+{ printf '## Git\n\n- **Main branch:** main\n- **Free branches** (pushed freely, such as: `main`): `demo`\n'
+  printf -- '- **Own remotes** (besides origin: `nosuch`, `/kickoff`): `personal`\n'; } > .jacquard/project.md
+sc install; [ "$st" = 0 ] || fail "P2 words in a label's parenthesis are not values ($out)"
+grep -qF "JQ_FREE='demo'" "$r/.git/hooks/pre-push" || fail "P2 the stub pins demo alone"
+grep -Eq "JQ_URLS='origin=[0-9a-f]{64} personal=[0-9a-f]{64} '" "$r/.git/hooks/pre-push" || fail "P2 the stub pins origin and personal alone"
+printf -- '- **Branches that publish or deploy** (e.g.: `x`): `demo`\n' >> .jacquard/project.md
+sc install; [ "$st" != 0 ] || fail "P2 a publish line with a parenthesis is still read: demo is free and publishes"
+new_project p3 'none'
+git init -q --bare "$tmp/p3-personal.git"; git remote add personal "$tmp/p3-personal.git"
+printf -- '- **Own remotes**: `personal`\n' >> .jacquard/project.md
+sc install; [ "$st" = 0 ] || fail "P2 a line with no parenthesis reads as before ($out)"
+grep -Eq "JQ_URLS='origin=[0-9a-f]{64} personal=[0-9a-f]{64} '" "$r/.git/hooks/pre-push" || fail "P2 no parenthesis: personal pinned"
+for sp in '  (' '('; do
+  pm_edit '/Own remotes/d'; printf -- '- **Own remotes**%sbesides origin: `nosuch`): `personal`\n' "$sp" >> .jacquard/project.md
+  sc install; [ "$st" = 0 ] || fail "P2 any spacing before the parenthesis reads the same ($sp: $out)"
+done
+
+# P3 · The 0.2.16 template's publish line, word for word, is still read: its branches stay out of the free ones
+new_project p4 '`release/*`'
+printf -- '- **Branches only the user pushes, besides main** (production, releases): `release/live`. Claude pushes work, test and dev branches (e.g. `dev`, `demo`); never these.\n' >> .jacquard/project.md
+sc install; [ "$st" != 0 ] || fail "P3 the old publish label is read: release/live overlaps release/*"
+
+# P4 · A label line with no ":" after its parenthesis stops the install; only the first line with a label is read
+new_project p5 '`demo`'
+printf -- '- **Branches that publish or deploy** (production: Vercel) `prod`\n' >> .jacquard/project.md
+sc install; [ "$st" != 0 ] || fail "P4 a publish line with no \":\" after its parenthesis must stop the install"
+[ -e "$r/.git/hooks/pre-push" ] && fail "P4 nothing installed"
+new_project p6 '`demo`'
+printf -- '- **Free branches** (x): `dev`\n' >> .jacquard/project.md
+sc install; [ "$st" = 0 ] || fail "P4 two free lines install ($out)"
+grep -qF "JQ_FREE='demo'" "$r/.git/hooks/pre-push" || fail "P4 only the first free line is read"
+
 finish "push-guard-own"
