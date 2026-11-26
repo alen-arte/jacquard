@@ -147,8 +147,8 @@ grep -qF "JQ_FREE='demo'" "$r/.git/hooks/pre-push" || fail "P2 the stub pins dem
 grep -Eq "JQ_URLS='origin=[0-9a-f]{64} personal=[0-9a-f]{64} '" "$r/.git/hooks/pre-push" || fail "P2 the stub pins origin and personal alone"
 printf -- '- **Branches that publish or deploy** (e.g.: `x`): `demo`\n' >> .jacquard/project.md
 sc install; [ "$st" != 0 ] || fail "P2 a publish line with a parenthesis is still read: demo is free and publishes"
-new_project p3 'none'
-git init -q --bare "$tmp/p3-personal.git"; git remote add personal "$tmp/p3-personal.git"
+new_project p2b 'none'
+git init -q --bare "$tmp/p2b-personal.git"; git remote add personal "$tmp/p2b-personal.git"
 printf -- '- **Own remotes**: `personal`\n' >> .jacquard/project.md
 sc install; [ "$st" = 0 ] || fail "P2 a line with no parenthesis reads as before ($out)"
 grep -Eq "JQ_URLS='origin=[0-9a-f]{64} personal=[0-9a-f]{64} '" "$r/.git/hooks/pre-push" || fail "P2 no parenthesis: personal pinned"
@@ -158,18 +158,29 @@ for sp in '  (' '('; do
 done
 
 # P3 · The 0.2.16 template's publish line, word for word, is still read: its branches stay out of the free ones
-new_project p4 '`release/*`'
+new_project p3 '`release/*`'
 printf -- '- **Branches only the user pushes, besides main** (production, releases): `release/live`. Claude pushes work, test and dev branches (e.g. `dev`, `demo`); never these.\n' >> .jacquard/project.md
 sc install; [ "$st" != 0 ] || fail "P3 the old publish label is read: release/live overlaps release/*"
 
 # P4 · A label line with no ":" after its parenthesis stops the install; only the first line with a label is read
-new_project p5 '`demo`'
+new_project p4a '`demo`'
 printf -- '- **Branches that publish or deploy** (production: Vercel) `prod`\n' >> .jacquard/project.md
 sc install; [ "$st" != 0 ] || fail "P4 a publish line with no \":\" after its parenthesis must stop the install"
 [ -e "$r/.git/hooks/pre-push" ] && fail "P4 nothing installed"
-new_project p6 '`demo`'
+new_project p4b '`demo`'
 printf -- '- **Free branches** (x): `dev`\n' >> .jacquard/project.md
 sc install; [ "$st" = 0 ] || fail "P4 two free lines install ($out)"
 grep -qF "JQ_FREE='demo'" "$r/.git/hooks/pre-push" || fail "P4 only the first free line is read"
+
+# P5 · A label written with its ":" inside the bold, as the Main branch line is, reads the same
+new_project p5 'none'
+printf -- '## Git\n\n- **Main branch:** main\n- **Free branches:** `demo`\n' > .jacquard/project.md
+sc install; [ "$st" = 0 ] || fail "P5 install with **Free branches:** ($out)"
+grep -qF "JQ_FREE='demo'" "$r/.git/hooks/pre-push" || fail "P5 **Free branches:** is read"
+for l in 'Branches that publish or deploy:' 'Branches only the user pushes, besides main:'; do
+  printf -- '- **%s** `demo`\n' "$l" >> .jacquard/project.md
+  sc install; [ "$st" != 0 ] || fail "P5 **$l** is read: demo is free and publishes"
+  pm_edit '$d'
+done
 
 finish "push-guard-own"
