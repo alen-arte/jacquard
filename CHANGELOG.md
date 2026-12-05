@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.18
 - **The push guard installs in a new project again** (R76): it took `` `/kickoff` ``, inside the template's Own remotes parenthesis, for a remote, and refused to install. The template line is fixed. The guard reads each `project.md` › Git line's values only after its label, the label's parenthesis and the next `:` (`**Label:**` too), and only the first such line; it still reads the 0.2.16 publish label, and a label line with no `:` left stops the install.
 
 ## 0.2.17
