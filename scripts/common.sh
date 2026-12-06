@@ -1,4 +1,4 @@
-# Jacquard: helpers shared by the scripts that run from a project repo (cloud.sh, personal-sync.sh, the push guard)
+# Jacquard: helpers shared by the scripts that run from a project repo (cloud.sh, personal-sync.sh, kit-version.sh, the push guard)
 # and by its hooks (away-guard.sh, session-start.sh, bash-guard.sh). Sourced, never run.
 
 # git must act on the repos these scripts name, never on one an inherited environment points to

@@ -42,7 +42,7 @@ GH_VISIBILITY=PUBLIC run setup-script || fail "U3 setup-script fails: $(cat "$tm
 cp "$tmp/out" "$tmp/env.sh"
 grep -q 'https://github.com/me/jacquard.git' "$tmp/env.sh" || fail "U3 the kit's address is in the script"
 grep -q "KIT_MIN='9.9.9'" "$tmp/env.sh" || fail "U3 the minimum kit version is in the script"
-grep -qE 'me/demo|\notes|supabase' "$tmp/env.sh" && fail "U3 the general script holds no project data"
+grep -qE 'me/demo|notes|supabase' "$tmp/env.sh" && fail "U3 the general script holds no project data"
 bash -n "$tmp/env.sh" || fail "U3 the script parses"
 run setup-script && fail "U3 setup-script goes on when the kit's repo is not public"
 (cd "$kr" && git remote set-url origin "git${at}github.com:me/jacquard.git")

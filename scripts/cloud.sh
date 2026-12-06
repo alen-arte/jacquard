@@ -22,7 +22,7 @@
 # Exit 0 done · 1 refused · 2 usage · 3 stopped: files that run arrived. Needs git, gh, python3 and iconv.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
-. "$here/common.sh"   # die, plain, capped, local_folder, layer_project, layer_ready, away_active, private_remote, branch_ok
+. "$here/common.sh"   # die, cloud_remote, remote_ok, local_folder, layer_project, away_active; its parts use more
 usage() { echo "usage: cloud.sh status | bring [--layer <branch> | <branch>] | accept-runs <branch> <tip> | setup | setup-script [<project>]" >&2; exit 2; }
 [ "${CLAUDE_CODE_REMOTE:-}" != true ] || die "cloud.sh runs on the computer only: in a cloud session, push your claude/… branch and back up the layer with personal-sync.sh"
 for t in python3 iconv; do command -v "$t" >/dev/null || die "$t is missing: nothing done"; done
