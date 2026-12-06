@@ -1,0 +1,49 @@
+#!/bin/sh
+# Tests for scripts/personal-sync.sh in a cloud session: the layer is the second repo attached to the session, on its
+# own claude/… branch, with no gh there. Setup: cloud-lib.sh.
+. "$(dirname "$0")/cloud-lib.sh"
+rmain() { git --git-dir="$lr" rev-parse main; }
+psync() { in_cloud "$cs" sh "$sync" "$@" > "$tmp/out" 2>&1; }
+rm -f "$tmp/bin/gh"   # no gh in the cloud
+
+# C1 this project's documents go to the layer's main, fast-forward
+cloud_session claude/c1; cloud_link
+echo 'from the cloud' >> "$cl/projects/demo/docs/roadmap.md"
+psync 'demo: roadmap' || fail "C1 the backup fails: $(cat "$tmp/out")"
+[ "$(git --git-dir="$lr" log -1 --format=%s main)" = 'demo: roadmap' ] || fail "C1 the layer's main has the commit"
+git --git-dir="$lr" show main:projects/demo/docs/roadmap.md | grep -q 'from the cloud' || fail "C1 with the document"
+
+# C2 another project's change stays out of the commit, named
+echo x >> "$cl/projects/other/index.md"; echo y >> "$cl/projects/demo/project.md"
+psync || fail "C2 the backup fails: $(cat "$tmp/out")"
+git --git-dir="$lr" show main:projects/other/index.md | grep -q x && fail "C2 another project's change went up"
+out_has 'projects/other/index.md' || fail "C2 the other project's change is named: $(cat "$tmp/out")"
+(cd "$cl" && git checkout -q -- projects/other/index.md)
+
+# C3 cloud-session.json is the computer's: a change to it stops the backup, nothing goes up
+echo '{}' > "$cl/projects/demo/cloud-session.json"; echo z >> "$cl/projects/demo/project.md"; m="$(rmain)"
+psync && fail "C3 the backup takes a change to cloud-session.json"
+[ "$(rmain)" = "$m" ] || fail "C3 nothing went up"
+out_has 'cloud-session.json' || fail "C3 says why: $(cat "$tmp/out")"
+rm -f "$cl/projects/demo/cloud-session.json"; psync || fail "C3 then the backup goes on: $(cat "$tmp/out")"
+
+# C4 the layer's main moved meanwhile: the session's own layer branch goes up instead, with the computer's command
+cloud_session claude/c4; cloud_commit "$cl" projects/demo/docs/c4.md other-session; cloud_send "$cl" main
+cloud_session claude/c4b; cloud_link; (cd "$cl" && git reset -q --hard HEAD~1)
+echo late > "$cl/projects/demo/docs/late.md"; m="$(rmain)"
+psync || fail "C4 the backup fails: $(cat "$tmp/out")"
+[ "$(rmain)" = "$m" ] || fail "C4 the layer's main is not overwritten"
+git --git-dir="$lr" rev-parse -q --verify claude/c4b >/dev/null || fail "C4 the session's layer branch went up"
+out_has 'cloud.sh bring --layer claude/c4b' || fail "C4 names the computer's command: $(cat "$tmp/out")"
+
+# C5 a commit in the session's layer branch outside this project's folder: nothing goes to main
+cloud_session claude/c5; cloud_link; cloud_commit "$cl" preferences.md 'by hand'; m="$(rmain)"
+echo w >> "$cl/projects/demo/project.md"
+psync && fail "C5 the backup sends a change outside the project's folder to main"
+[ "$(rmain)" = "$m" ] || fail "C5 the layer's main did not move"
+
+# C6 never during Away
+cloud_session claude/c6; cloud_link; mkdir -p "$cl/projects/demo/away"; printf 'on\n9999999999\n' > "$cl/projects/demo/away/.away-active"
+psync && fail "C6 the backup runs during Away"
+
+finish personal-sync-cloud

@@ -71,9 +71,11 @@ done
 [ "$(printf '%s\n' "$allow" | grep -c 'personal-sync')" = 2 ] || fail "S4h personal-sync.sh must have exactly the two allow rules"
 grep -qF '`~/.claude/jacquard/scripts/personal-sync.sh' "$kit/core/git.md" || fail "S4h core/git.md does not spell personal-sync.sh as the allow rules do"
 
-# S4g · cloud.sh: only `status` runs without asking (it fetches and counts); `prepare` pushes and `land` commits,
-# so they keep the confirmation; core spells the allowed form exactly
-[ "$(printf '%s\n' "$allow" | grep -c 'cloud\.sh')" = 1 ] || fail "S4g cloud.sh must have exactly one allow rule, for status"
+# S4g · cloud.sh: status, bring, setup and setup-script run without asking (the script holds the checks, and bring
+# stops by itself when files that run arrive); accept-runs, which lets them in, always asks: no allow rule covers it
+cl_allow="$(printf '%s\n' "$allow" | grep 'cloud\.sh' | sed 's/^ *"//; s/",*$//' | LC_ALL=C sort | tr '\n' '|')"
+[ "$cl_allow" = 'Bash(~/.claude/jacquard/scripts/cloud.sh bring *)|Bash(~/.claude/jacquard/scripts/cloud.sh bring)|Bash(~/.claude/jacquard/scripts/cloud.sh setup)|Bash(~/.claude/jacquard/scripts/cloud.sh setup-script)|Bash(~/.claude/jacquard/scripts/cloud.sh status)|' ] ||
+  fail "S4g cloud.sh allow rules: exactly status, bring, bring *, setup, setup-script (got: $cl_allow)"
 grep -qF '`~/.claude/jacquard/scripts/cloud.sh status`' "$kit/core/git.md" || fail "S4g core/git.md spells cloud.sh status differently from the allow rule"
 
 # S5 · The local folder can be written from the terminal through its link

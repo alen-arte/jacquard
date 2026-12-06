@@ -40,7 +40,7 @@ done
 
 # F5 · A branch that publishes never has the form of the kit's work branches, which go without asking
 i=0
-for p in '`cloud/prod`' '`away/*`' '`Away/x/*`' '`r7-release`' '`cloud/a/*`'; do
+for p in '`claude/prod`' '`away/*`' '`Away/x/*`' '`r7-release`' '`claude/a/*`' '`Claude/b`'; do
   i=$((i + 1)); new_project "f5-$i" 'none'; publish "$p"
   sc install; [ "$st" != 0 ] || fail "F5 install must refuse $p, a branch that publishes in a work branch's form"
 done
@@ -114,8 +114,9 @@ git remote remove person; sc install
 git config jacquard.cloudRemote spare
 sc check; [ "$st" != 0 ] || fail "R2 check must fail when the cloud remote changed after install"
 agent "$script" install >/dev/null 2>&1 && fail "R2 Claude's install must refuse a new cloud remote"
-sc install; commit_on cloud/r1-x
-agent git push -q spare cloud/r1-x 2>/dev/null || fail "R2 the cloud remote takes the kit's branches"
+sc install; commit_on claude/r1-x
+agent git push -q spare claude/r1-x 2>/dev/null || fail "R2 the cloud remote takes a cloud session's branch"
+agent git push -q personal claude/r1-x 2>/dev/null && fail "R2 a cloud session's branch goes without asking only to the cloud remote"
 
 # O3 · An own remote is a remote this repo has, named plainly, and never origin
 i=0

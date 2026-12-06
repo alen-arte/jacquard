@@ -26,12 +26,19 @@ case "$out" in "$reminder"*"offer /jacquard-update"*) ;; *) fail "H1 a project b
 go "$start" s9 resume
 case "$out" in "$reminder"*) ;; *) fail "H1b a resumed session gets the reminder too (got: $out)";; esac
 
-# H2 · No reminder on compaction, after /clear, in a cloud session, or when the project is up to date
+# H2 · No reminder on compaction, after /clear, or when the project is up to date
 for src in compact clear; do
   go "$start" s9 "$src"; [ -z "$out" ] || fail "H2 no reminder on $src (got: $out)"
 done
+# H2b · In a cloud session the reminder says what the computer runs: the cloud's kit comes from cloud-session.json
 go "$start" s9 startup CLAUDE_CODE_REMOTE=true
-[ -z "$out" ] || fail "H2 no reminder in a cloud session (got: $out)"
+case "$out" in "Jacquard: this project is on kit 0.0.1; this cloud session's kit is "*"on the computer"*"/jacquard-update"*"cloud.sh setup"*) ;;
+  *) fail "H2b a cloud session behind gets the computer's steps (got: $out)";; esac
+printf '%s\n' '- **Kit version:** 99.0.0' > "$tmp/.local/index.md"
+go "$start" s9 startup CLAUDE_CODE_REMOTE=true
+case "$out" in *"on the computer"*"cloud.sh setup"*) ;; *) fail "H2b a cloud session older than the project: cloud.sh setup (got: $out)";; esac
+go "$start" s9 startup CLAUDE_CODE_REMOTE=true JACQUARD_AGENT=
+case "$out" in *"does not mark itself"*) fail "H2b no Claude-marker warning in a cloud session (got: $out)";; esac
 printf '%s\n' "- **Kit version:** $installed" > "$tmp/.local/index.md"
 go "$start" s9 startup
 [ -z "$out" ] || fail "H2 a project up to date gets nothing (got: $out)"

@@ -1,0 +1,73 @@
+#!/bin/sh
+# Tests for `cloud.sh status`: what the cloud brought, read on the computer and never changed. Setup: cloud-lib.sh.
+. "$(dirname "$0")/cloud-lib.sh"
+heads() { git for-each-ref --format='%(refname) %(objectname)' refs/heads; (cd "$layer" && git rev-parse HEAD); }
+
+# T1 nothing new: one line says so, and the computer's branches stay where they were
+before="$(heads)"
+run status || fail "T1 status with nothing new fails: $(cat "$tmp/out")"
+out_has 'nothing new from the cloud' || fail "T1 says nothing new: $(cat "$tmp/out")"
+
+# T2 a cloud session's own branch, grown from r1-feat, with a commit no branch here has: named, with where it grew
+# from and the command that brings it
+cloud_session claude/fix-a r1-feat; cloud_commit "$cs" app.txt three "cloud: fix"; cloud_send "$cs"
+run status || fail "T2 status fails: $(cat "$tmp/out")"
+out_has 'claude/fix-a' || fail "T2 the cloud branch is named: $(cat "$tmp/out")"
+out_has '1 commit' || fail "T2 its commits are counted: $(cat "$tmp/out")"
+out_has 'from r1-feat' || fail "T2 the branch it grew from is named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring claude/fix-a' || fail "T2 the command that brings it: $(cat "$tmp/out")"
+
+# T3 a session that pushed to an existing branch: that branch, ahead of its twin here, is named
+cloud_session claude/other r1-feat; cloud_commit "$cs" more.txt x; cloud_send "$cs" r1-feat
+run status
+out_has 'r1-feat.*ahead' || fail "T3 a branch ahead of its twin is named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring r1-feat' || fail "T3 with the command that brings it: $(cat "$tmp/out")"
+
+# T4 the layer's main moved in the cloud: commits counted, instruction files named, other projects counted
+cloud_commit "$cl" projects/demo/docs/roadmap.md 'roadmap from the cloud'
+cloud_commit "$cl" projects/demo/index.md 'index from the cloud'
+cloud_commit "$cl" projects/other/index.md 'other from the cloud'
+cloud_send "$cl" main
+run status
+out_has 'layer.*3 commit' || fail "T4 the layer's new commits are counted: $(cat "$tmp/out")"
+out_has 'projects/demo/index.md' || fail "T4 an instruction file is named: $(cat "$tmp/out")"
+out_has '1 .*other project' || fail "T4 other projects' changes are counted: $(cat "$tmp/out")"
+out_has 'cloud.sh bring$\|cloud.sh bring ' || fail "T4 the command that brings the layer: $(cat "$tmp/out")"
+
+# T5 a layer branch left by a session whose main moved: named with its command
+(cd "$cl" && git switch -q -c claude/docs-b && echo note > projects/demo/docs/note.md && git add -A && git commit -q -m note)
+cloud_send "$cl"
+run status
+out_has 'cloud.sh bring --layer claude/docs-b' || fail "T5 a layer branch outside main is named: $(cat "$tmp/out")"
+
+# T6 status only reads: no branch here and no layer commit moved
+[ "$(heads)" = "$before" ] || fail "T6 status moved a branch or the layer"
+
+# T7 a file name with terminal controls in the layer reaches the output without them
+cloud_session claude/ctl; cloud_commit "$cl" "projects/demo/docs/a$(printf '\033')[31mb.md" x; cloud_send "$cl" main
+run status
+raw_controls && fail "T7 raw terminal controls in the output"
+
+# T8 the layer's remote is no longer private: said loudly, whatever else status says
+GH_VISIBILITY=PUBLIC run status
+out_has '⚠.*layer.*private' || fail "T8 a layer remote that is not private is said: $(cat "$tmp/out")"
+
+# T9 a cloud-session.json from another kit version or other permissions is named, with the command that renews it
+run setup || fail "T9 setup fails: $(cat "$tmp/out")"
+run status
+out_has 'cloud.sh setup' && fail "T9 a fresh cloud-session.json is not named as stale: $(cat "$tmp/out")"
+sed -i 's/9\.9\.9/9.9.8/' "$p/cloud-session.json"
+run status
+out_has 'cloud-session.json.*cloud.sh setup' || fail "T9 another kit version is named: $(cat "$tmp/out")"
+run setup
+sed -i 's/"Bash(npx supabase db reset\*)", //' .claude/settings.local.json
+run status
+out_has 'cloud-session.json.*cloud.sh setup' || fail "T9 other permissions are named (mutation: a rule taken out): $(cat "$tmp/out")"
+
+# T10 never in the cloud, never during Away
+CLAUDE_CODE_REMOTE=true run status && fail "T10 status runs in a cloud session"
+mkdir -p "$p/away"; printf 'on\n9999999999\n' > "$p/away/.away-active"
+run status && fail "T10 status runs during Away"
+rm -f "$p/away/.away-active"
+
+finish cloud-status
