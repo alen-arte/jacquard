@@ -30,6 +30,43 @@ local_ok() {
   case "$1" in ""|.|..|*[!A-Za-z0-9._-]*) return 1 ;; esac
   case "$(lower "$1")" in .git|.github|.claude|.husky|.vscode|.devcontainer|.config|.cache) return 1 ;; esac
 }
+# cloud_local_ok <name>: a local folder a cloud session may link: local_ok, and no leading dot but .jacquard's (the
+# cloud's settings take it from a file a session could rewrite). Its twin is cloud/settings.py › local_ok.
+cloud_local_ok() {
+  local_ok "$1" || return 1
+  case "$1" in .jacquard) ;; .*) return 1 ;; esac
+}
+
+# project_ok <name>: a project folder name in the personal layer: lowercase letters, digits, '.', '_' and '-'
+project_ok() { case "$1" in ""|[!a-z0-9]*|*[!a-z0-9._-]*) return 1 ;; esac; }
+# layer_project: from the repo root, after local_folder: the personal layer and this project's folder in it, which
+# the local folder must link to exactly. Sets layer (its real path), proj and name.
+layer_project() {
+  _l="${JACQUARD_PERSONAL:-$HOME/repos/jacquard-personal}"
+  [ -L "$local_dir" ] || die "$local_dir is not a link into the personal layer: run this inside a Jacquard project"
+  layer="$(cd "$_l" 2>/dev/null && pwd -P)" || die "no personal layer at $_l"
+  proj="$(readlink -f "$local_dir")"; name="${proj#"$layer/projects/"}"
+  [ "$proj" = "$layer/projects/$name" ] || die "$local_dir does not point into $layer/projects/: nothing done"
+  project_ok "$name" || die "unusual project folder name ($(printf '%s\n' "$name" | plain)): lowercase letters, digits, '.', '_' and '-' only"
+}
+# layer_ready [any]: run at the personal layer's top. Its own repo, nothing half done, on main (on any branch with
+# "any"). Sets lbranch and lrem (that branch's remote, origin by default).
+layer_ready() {
+  [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || die "$(pwd -P) is not the top of a git repo: nothing done"
+  lbranch="$(git symbolic-ref -q --short HEAD || true)"
+  branch_ok "$lbranch" || die "the personal layer has no branch checked out: nothing done"
+  [ "${1:-}" = any ] || [ "$lbranch" = main ] || die "the personal layer is not on main: nothing done"
+  _h="$(half_done)" && die "the personal layer has an operation half done ($_h): finish it first; nothing done"
+  lrem="$(git config --get "branch.$lbranch.remote" || echo origin)"
+  remote_ok "$lrem" || die "the layer's $lbranch follows an unusual remote: nothing done"
+}
+# main_branch <local folder>: the project's main branch as its project.md › Git names it; main when it names none
+main_branch() {
+  _m="$(sed -nE 's/^- \*\*(Shared m|M)ain branch:\*\* *`?([A-Za-z0-9._\/-]+).*/\2/p' "$1/project.md" 2>/dev/null | head -n 1)"
+  printf '%s' "${_m:-main}"
+}
+# kit_version <kit folder>: the kit's version, its CHANGELOG's first x.y.z heading ("## Unreleased" skipped)
+kit_version() { awk '/^## [0-9]+\.[0-9]+\.[0-9]+/ { print $2; exit }' "$1/CHANGELOG.md" 2>/dev/null; }
 
 # The local folder $1 as a full path, in local_path (an absolute $1 as is): under CLAUDE_PROJECT_DIR, which hooks get;
 # else under the nearest folder up from here that holds $1/index.md (the Bash tool may sit in a subfolder). Returns 1

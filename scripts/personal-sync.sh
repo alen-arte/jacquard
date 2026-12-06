@@ -10,41 +10,29 @@
 # In a cloud session (the layer is the second repo attached to it, on the session's own branch; no gh there): never
 # a change to the project's cloud-session.json, which the computer writes; only this project's plain documents go to
 # the layer's main (cloud/rule.sh › confined); when the layer's main moved since the session started, the session's
-# own layer branch goes up instead, for the computer to bring (cloud.sh bring --layer).
+# own claude/… layer branch goes up instead (claude/layer-<name>-<commit> when the layer here is on another branch),
+# with the same check, for the computer to bring (cloud.sh bring --layer).
 # Usage (inside the project repo): personal-sync.sh ['message']   default message: "<name>: docs"
 # Exit 0: backed up, or nothing to back up · 1: refused (nothing pushed) · 2: usage.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-. "$here/common.sh"   # die, plain, capped, local_folder, away_active, private_remote, half_done; clears GIT_* paths
+. "$here/common.sh"   # die, plain, capped, local_folder, layer_project, layer_ready, away_active, private_remote; clears GIT_* paths
 
 [ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }
 cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" != true ] || cloud=1
 repo="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo: run this inside a Jacquard project"
 cd "$repo"
 local_folder
-[ -L "$local_dir" ] || die "$local_dir is not a link into the personal layer: run this inside a Jacquard project"
-
-# the link must end exactly at <layer>/projects/<name>
-[ -d "${JACQUARD_PERSONAL:-$HOME/repos/jacquard-personal}" ] || die "no personal layer at ${JACQUARD_PERSONAL:-~/repos/jacquard-personal}"
-root="$(readlink -f "${JACQUARD_PERSONAL:-$HOME/repos/jacquard-personal}")"
-target="$(readlink -f "$local_dir")"
-name="${target#"$root/projects/"}"
-[ "$target" = "$root/projects/$name" ] || die "$local_dir does not point into $root/projects/: nothing done"
-case "$name" in [a-z0-9]*) ;; *) die "unusual project folder name: lowercase letters, digits, '.', '_' and '-' only" ;; esac
-case "$name" in */*|*[!a-z0-9._-]*) die "unusual project folder name ($(printf '%s\n' "$name" | plain)): lowercase letters, digits, '.', '_' and '-' only" ;; esac
-! away_active "$target" || die "an Away block is running in this project: the backup waits for Present"
+layer_project   # the link ends exactly at <layer>/projects/<name>
+! away_active "$proj" || die "an Away block is running in this project: the backup waits for Present"
 
 # the layer: a repo of its own, nothing half done; on the computer, on main
-cd "$root"
-[ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$root" ] || die "$root is not the top of a git repo: nothing done"
-branch="$(git symbolic-ref -q --short HEAD || true)"
-branch_ok "$branch" || die "the personal layer has no branch checked out: nothing done"
-[ "$cloud" = 1 ] || [ "$branch" = main ] || die "the personal layer is not on main: nothing done"
-h="$(half_done)" && die "the personal layer has an operation half done ($h): finish it first; nothing done"
-remote="$(git config --get "branch.$branch.remote" || echo origin)"
-remote_ok "$remote" || die "unusual remote for the layer's $branch: nothing done"
+cd "$layer"
+if [ "$cloud" = 1 ]; then layer_ready any; else layer_ready; fi
+branch="$lbranch"; remote="$lrem"
 git remote get-url "$remote" >/dev/null 2>&1 || die "the personal layer has no remote $remote: nothing done"
 if [ "$cloud" = 1 ]; then
+  command -v iconv >/dev/null || die "iconv is missing: nothing done"
   [ -z "$(git status --porcelain -- "projects/$name/cloud-session.json")" ] ||
     die "projects/$name/cloud-session.json changed here, and only the computer writes it (cloud.sh setup): put it back as it was, then run this again. Nothing done"
 else
@@ -78,16 +66,17 @@ if [ "$cloud" = 1 ]; then
   . "$here/cloud/rule.sh"   # confined
   git fetch -q "$remote" "+refs/heads/main:$up" 2>/dev/null || die "could not reach $remote: nothing pushed$kept"
   [ -n "$(git rev-list -n 1 "$up..HEAD")" ] || { echo "✓ nothing to back up for $name"; exit 0; }
-  if git merge-base --is-ancestor "$up" HEAD; then
-    confined "$up" HEAD "$name" ||
-      die "the layer here holds changes besides $name's plain documents (above): from the cloud only those go to the layer's main. Nothing pushed$kept"
+  base="$(git merge-base "$up" HEAD)" || die "the layer here shares no history with its remote's main: nothing pushed$kept"
+  confined "$base" HEAD "$name" ||
+    die "the layer here holds changes besides $name's plain documents (above): from the cloud only those go up. Nothing pushed$kept"
+  if [ "$base" = "$(git rev-parse "$up")" ]; then
     printf "Backing up to the layer's main:\n%s\n" "$(git log --format='%h %s' "$up..HEAD" | plain | sed 's/^/  /')"
-    git push -q "$remote" HEAD:refs/heads/main
-    echo "✓ personal layer backed up"; exit 0
+    git push -q "$remote" HEAD:refs/heads/main 2>/dev/null && { echo "✓ personal layer backed up"; exit 0; }
   fi
-  case "$branch" in main|master) die "the layer's main moved since this session started, and the layer here is on it: nothing pushed$kept" ;; esac
-  git push -q "$remote" "HEAD:refs/heads/$branch"
-  echo "⚠ the layer's main moved since this session started: backed up on the layer's $branch instead. On the computer: cloud.sh bring --layer $branch"
+  # the layer's main moved since this session started: the work goes up on a claude/ branch the computer brings
+  case "$branch" in claude/*) lb="$branch" ;; *) lb="claude/layer-$name-$(git rev-parse --short=8 HEAD)" ;; esac
+  git push -q "$remote" "HEAD:refs/heads/$lb" || die "could not back up to the layer's $lb either: nothing pushed$kept"
+  echo "⚠ the layer's main moved since this session started: backed up on the layer's $lb instead. On the computer: cloud.sh bring --layer $lb"
   exit 0
 fi
 
@@ -102,7 +91,7 @@ if [ $st = 2 ]; then   # first backup: the remote has no main yet
   echo "✓ personal layer backed up"; exit 0
 fi
 git fetch -q "$remote" "+refs/heads/main:$up" || die "could not reach $remote: nothing pushed$kept"
-git merge-base --is-ancestor "$up" main || die "the layer's remote has commits this computer does not have: bring them in first (in the personal layer, git pull --rebase), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')"
+git merge-base --is-ancestor "$up" main || die "the layer's remote has commits this computer does not have: bring them in first (cloud.sh bring, which checks what a cloud session sent; for another computer's, in the personal layer from your terminal, git pull --rebase), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')"
 ahead="$(git log --format='%h %s' "$up..main" | plain)"
 [ -n "$ahead" ] || { echo "✓ nothing to back up for $name"; exit 0; }
 printf 'Backing up to %s:\n%s\n' "$slug" "$(printf '%s\n' "$ahead" | sed 's/^/  /')"

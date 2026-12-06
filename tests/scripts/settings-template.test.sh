@@ -143,7 +143,7 @@ grep -qF '`~/.claude/jacquard/scripts/protected-push.sh' "$kit/core/git.md" || f
 # S11 · What would turn the guard off is denied: its markers, husky's switch, other git settings, redirects into git's
 # files, the hook files themselves and the Away marker; editing Claude Code's settings asks
 for r in 'Bash(git push *--no-v*)' 'Bash(git push *$*)' 'Bash(git push *`*)' 'Bash(git push *{*)' 'Bash(git *<(*)' 'Bash(git *>(*)' \
-  'Bash(env -i*)' 'Bash(env - *)' 'Bash(*CLAUDECODE*)' 'Bash(*CLAUDE_CODE_ENTRYPOINT*)' 'Bash(*JACQUARD_AGENT*)' 'Bash(*HUSKY*)' \
+  'Bash(env -i*)' 'Bash(env - *)' 'Bash(*CLAUDECODE*)' 'Bash(*CLAUDE_CODE_ENTRYPOINT*)' 'Bash(*JACQUARD_AGENT*)' 'Bash(*CLAUDE_CODE_REMOTE*)' 'Bash(*HUSKY*)' \
   'Bash(*hooksPath*)' 'Bash(*GIT_CONFIG*)' 'Bash(*HOME=*)' 'Bash(*>*.git/*)' 'Bash(*>*gitconfig*)' 'Bash(*>*config/git*)' \
   'Bash(cd .git)' 'Bash(cd .git/*)' 'Bash(cd */.git)' 'Bash(cd */.git/*)' \
   'Edit(/.git/**)' 'Edit(/.husky/pre-push)' 'Edit(/.husky/_/**)' 'Edit(/{{LOCAL_FOLDER}}/away/.away-active)'; do

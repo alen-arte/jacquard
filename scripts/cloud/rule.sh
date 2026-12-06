@@ -35,9 +35,9 @@ secret_shape() {
 confine_problem() {
   case "$2" in projects/?*/?*) ;; *) echo "outside the project folders"; return ;; esac
   _r="${2#projects/}"; _pj="${_r%%/*}"; _r="${_r#*/}"
-  case "$_pj" in [!a-z0-9]*|*[!a-z0-9._-]*) echo "an unusual project folder"; return ;; esac
+  project_ok "$_pj" || { echo "an unusual project folder"; return; }
   [ -z "${3:-}" ] || [ "$_pj" = "$3" ] || { echo "another project's folder"; return; }
-  [ "$_r" != cloud-session.json ] || { echo "written on the computer only"; return; }
+  [ "$(lower "$_r")" != cloud-session.json ] || { echo "written on the computer only"; return; }   # any case: a disk may ignore it
   case "$1" in
     100644|000000) ;;
     120000) echo "a link"; return ;;
@@ -59,6 +59,12 @@ confined() {
   [ -n "$_bad" ] || return 0
   printf '%s\n' "$_bad" | plain | capped
   return 1
+}
+
+# layer_deleted <base> <tip>: run in the layer. One line counting the files deleted from base to tip; nothing when none.
+layer_deleted() {
+  _n="$(git diff --name-only --no-renames --diff-filter=D "$1" "$2" | grep -c . || true)"
+  [ "$_n" = 0 ] || echo "$_n file(s) deleted in the cloud"
 }
 
 # layer_instructions <base> <tip>: run in the layer. The files from base to tip that every session loads or obeys: the

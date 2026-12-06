@@ -4,6 +4,8 @@
 # Usage:
 #   settings.py json <settings.local.json> <template> <owner/repo> <local folder> <kit version>
 #       prints the project's cloud-session.json (cloud.sh setup, on the computer)
+#   settings.py normal <cloud-session.json> <project>
+#       prints the file, checked and rewritten as plain JSON (cloud.sh setup-script embeds that, never the raw file)
 #   settings.py write <cloud-session.json> <settings.json> <project> <template>
 #       writes a cloud session's user settings (the environment's script, in the cloud). Refuses a file it cannot
 #       trust: exit 1, nothing written.
@@ -15,8 +17,8 @@ TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer",
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 RULE = re.compile(r"[A-Za-z]+(\([^\n\r]*\))?\Z")                         # Tool or Tool(…), one line
-HERE = ("~/repos", "/home/", "/Users/", "~/.cache", "~/.config", "~/.ssh")  # this computer's own paths
-NOT_A_COMMAND = re.compile(r"://|domain:|[A-Za-z0-9_-]{32,}")             # a URL, a domain, a token-like run
+# not a command of the project's own: a path of this computer (home, absolute), a URL, a domain, an address, a token
+NOT_A_COMMAND = re.compile(r"~/|//|/home/|/Users/|://|domain:|@|[A-Za-z0-9_-]{32,}")
 PROTECTED = "protected-push.sh"   # a protected push goes from the computer, where the push guard runs
 # what a cloud session never edits: the kit, its own settings and instructions, the file that set them
 FIXED_DENY = ["Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)", "Edit(~/.claude/skills/**)",
@@ -29,7 +31,9 @@ def refuse(why):
 
 
 def local_ok(name):
-    return bool(LOCAL.match(name)) and name not in (".", "..") and name.lower() not in TOOL_DIRS
+    """common.sh › cloud_local_ok: plain characters, never a tool's folder, no leading dot but .jacquard's."""
+    return bool(LOCAL.match(name)) and name not in (".", "..") and name.lower() not in TOOL_DIRS \
+        and (name == ".jacquard" or not name.startswith("."))
 
 
 def floor(template, local, project):
@@ -46,7 +50,7 @@ def floor(template, local, project):
 def own_rules(rules, kit_rules):
     """The project's own command rules: not the kit's, nothing about this computer's paths, no URL, domain or token."""
     return [r for r in dict.fromkeys(rules) if isinstance(r, str) and RULE.match(r) and r not in kit_rules
-            and not any(h in r for h in HERE) and not NOT_A_COMMAND.search(r)]
+            and not NOT_A_COMMAND.search(r)]
 
 
 def to_json(src, template, repo, local, kit):
@@ -62,7 +66,8 @@ def to_json(src, template, repo, local, kit):
                      indent=2, ensure_ascii=False))
 
 
-def write(src, dst, project, template):
+def load(src, project):
+    """A cloud-session.json that passes every check, or refuse."""
     try:
         d = json.load(open(src))
     except (OSError, ValueError):
@@ -77,6 +82,12 @@ def write(src, dst, project, template):
         rules = perms.get(k, [])
         if not isinstance(rules, list) or not all(isinstance(r, str) and RULE.match(r) for r in rules):
             refuse(f"the {k} rules are not a list of rules")
+    return d
+
+
+def write(src, dst, project, template):
+    d = load(src, project)
+    local, perms = d["local"], d["permissions"]
     t = floor(template, local, project)
     p = t["permissions"]
     ask = p["ask"] + perms.get("ask", [])
@@ -95,6 +106,8 @@ if __name__ == "__main__":
         to_json(*a[1:])
     elif len(a) == 5 and a[0] == "write":
         write(*a[1:])
+    elif len(a) == 3 and a[0] == "normal":   # the file as checked JSON, rewritten: what setup-script embeds
+        print(json.dumps(load(a[1], a[2]), indent=2, ensure_ascii=False))
     else:
         print(__doc__ or "usage: settings.py json … | write …", file=sys.stderr)
         sys.exit(2)

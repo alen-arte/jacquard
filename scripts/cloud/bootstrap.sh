@@ -7,8 +7,7 @@
 here="$(cd "$(dirname "$0")/.." && pwd)"
 . "$here/common.sh"
 l="${1:-}"; n="${2:-}"
-case "$n" in [!a-z0-9]*|*[!a-z0-9._-]*|"") n="" ;; esac
-local_ok "$l" && [ -n "$n" ] || { echo "Jacquard: this cloud session's settings name an unusual local folder or project: nothing linked. Say so in one line in your first reply."; exit 0; }
+cloud_local_ok "$l" && project_ok "$n" || { echo "Jacquard: this cloud session's settings name an unusual local folder or project: nothing linked. Say so in one line in your first reply."; exit 0; }
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 target="$HOME/repos/jacquard-personal/projects/$n"
 [ -e "$root/$l" ] || [ -L "$root/$l" ] || ln -s "$target" "$root/$l"
@@ -17,6 +16,6 @@ target="$HOME/repos/jacquard-personal/projects/$n"
 ex="$root/.git/info/exclude"
 if [ -d "$root/.git" ]; then
   mkdir -p "$root/.git/info"
-  grep -qx "/$l" "$ex" 2>/dev/null || printf '/%s\n' "$l" >> "$ex"
+  grep -qxF "/$l" "$ex" 2>/dev/null || printf '/%s\n' "$l" >> "$ex"
 fi
 exec sh "$here/session-start.sh" "$l"

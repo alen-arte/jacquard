@@ -8,9 +8,10 @@
 # a project's is the first x.y.z after "Kit version:" in its index.md (bold marks and a leading v allowed).
 # Only digits and dots from index.md ever reach the output. Exit 0, or 2 on a usage error.
 here="$(cd "$(dirname "$0")/.." && pwd)"
+. "$here/scripts/common.sh"   # kit_version
 die() { echo "kit-version: $1" >&2; exit 2; }
 
-installed="$(awk '/^## [0-9]+\.[0-9]+\.[0-9]+/ { print $2; exit }' "$here/CHANGELOG.md" 2>/dev/null)"
+installed="$(kit_version "$here")"
 # version_of <index.md>: the project's kit version, or nothing
 version_of() { awk 'match($0, /Kit version\**:\**[ \t]*\**v?[0-9]+\.[0-9]+\.[0-9]+/) { s = substr($0, RSTART, RLENGTH); sub(/.*[^0-9.]/, "", s); print s; exit }' "$1" 2>/dev/null; }
 # behind <a> <b>: a is an older version than b

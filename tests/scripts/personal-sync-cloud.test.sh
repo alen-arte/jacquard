@@ -38,6 +38,27 @@ psync || fail "C4 the backup fails: $(cat "$tmp/out")"
 git --git-dir="$lr" rev-parse -q --verify claude/c4b >/dev/null || fail "C4 the session's layer branch went up"
 out_has 'cloud.sh bring --layer claude/c4b' || fail "C4 names the computer's command: $(cat "$tmp/out")"
 
+# C4b the layer here on main, or on a branch that is not claude/…, when main moved: it goes up on a claude/ branch
+# named after the project and the commit, which the computer's bring --layer takes
+for start in main work; do
+  cloud_session "claude/c4-$start"; cloud_link; (cd "$cl" && git switch -q main && { [ "$start" = main ] || git switch -q -c work; })
+  cloud_commit "$cl" projects/demo/docs/moved.md "moved by $start"
+  cloud_send "$cl" main   # another session moved main
+  (cd "$cl" && git reset -q --hard HEAD~1); m="$(rmain)"
+  echo "late $start" > "$cl/projects/demo/docs/late-$start.md"
+  psync || fail "C4b ($start) the backup fails: $(cat "$tmp/out")"
+  [ "$(rmain)" = "$m" ] || fail "C4b ($start) the layer's main is not overwritten"
+  b="$(sed -n 's/.*cloud\.sh bring --layer \(claude\/layer-demo-[0-9a-f]*\).*/\1/p' "$tmp/out")"
+  [ -n "$b" ] && git --git-dir="$lr" rev-parse -q --verify "$b" >/dev/null || fail "C4b ($start) a claude/layer-demo-<commit> branch went up and is named: $(cat "$tmp/out")"
+done
+
+# C4d the fallback branch carries only this project's plain documents, as the computer's bring --layer requires
+cloud_session claude/c4d; cloud_link
+cloud_commit "$cl" projects/demo/docs/c4d.md other-session; cloud_send "$cl" main
+(cd "$cl" && git reset -q --hard HEAD~1); cloud_commit "$cl" preferences.md 'by hand'; echo z >> "$cl/projects/demo/project.md"
+psync && fail "C4d the fallback sends a change outside the project's folder"
+git --git-dir="$lr" rev-parse -q --verify claude/c4d >/dev/null && fail "C4d nothing went up"
+
 # C5 a commit in the session's layer branch outside this project's folder: nothing goes to main
 cloud_session claude/c5; cloud_link; cloud_commit "$cl" preferences.md 'by hand'; m="$(rmain)"
 echo w >> "$cl/projects/demo/project.md"

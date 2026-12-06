@@ -102,6 +102,7 @@
       "Bash(gh gist *)",
       "Bash(gh repo create*)",
       "Bash(git -C*)",
+      "Bash(*CLAUDE_CODE_REMOTE*)",
       "Bash(git push -uf*)",
       "Bash(git push *-uf*)",
       "Bash(git push *-fu*)",

@@ -1,10 +1,10 @@
 # Jacquard cloud sync, sourced by cloud.sh: what `status` says the cloud brought. It only reads: fetches move only
 # remote-tracking refs. Needs rule.sh and setup.sh (session_json).
 
-# is_main <branch>: the main branch: main, master, or the cloud remote's default branch
+# is_main <branch>: the main branch: the one project.md names (main by default), master, or the cloud remote's default
 is_main() {
   _h="$(git symbolic-ref -q --short "refs/remotes/$remote/HEAD" 2>/dev/null || true)"; _h="${_h#"$remote"/}"
-  case "$(lower "$1")" in main|master) return 0 ;; esac
+  case "$(lower "$1")" in "$(lower "$(main_branch "$local_dir")")"|main|master) return 0 ;; esac
   [ -n "$_h" ] && [ "$(lower "$1")" = "$(lower "$_h")" ]
 }
 
@@ -19,7 +19,8 @@ grew_from() {
   printf '%s' "$_best"
 }
 
-# code_status: each branch of the cloud remote with commits no local branch has
+# code_status: the cloud remote's branches with commits no local branch has: a cloud session's claude/… branches,
+# and a branch ahead of (or apart from) its twin here. Any other branch (a bot's, a teammate's) is not cloud work.
 code_status() {
   git fetch -q --prune "$remote" 2>/dev/null || { echo "⚠ could not reach $remote: the cloud's code branches were not checked"; return 0; }
   git for-each-ref --format='%(refname)' "refs/remotes/$remote/" | while read -r _ref; do
@@ -33,6 +34,7 @@ code_status() {
       if git merge-base --is-ancestor "refs/heads/$_b" "$_ref"; then echo "· $_b on $remote is $_n commit(s) ahead of yours: cloud.sh bring $_b"
       else echo "· $_b on $remote and yours went apart ($_n commit(s) only there): cloud.sh bring $_b merges them"; fi
     else
+      case "$_b" in claude/*) ;; *) continue ;; esac
       _f="$(grew_from "$_ref")"
       echo "· $_b: $_n commit(s) from the cloud, grown from ${_f:-a branch that is not here}: cloud.sh bring $_b"
     fi
@@ -43,16 +45,18 @@ code_status() {
 layer_detail() {
   _i="$(layer_instructions "$1" "$2")"
   [ -z "$_i" ] || echo "  ⚠ instruction files written in the cloud: $_i"
+  _d="$(layer_deleted "$1" "$2")"; [ -z "$_d" ] || echo "  $_d"
   _o="$(git -c core.quotePath=false diff --name-only "$1" "$2" -- projects | grep -v "^projects/$name/" | grep -c . || true)"
   [ "$_o" = 0 ] || echo "  $_o file(s) of other projects come too"
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
 }
 
-# layer_status: the layer's remote still private; its main ahead of this computer's; layer branches left by sessions
+# layer_status: the layer's remote still private; its main ahead of this computer's; layer branches left by sessions.
+# A layer it cannot read is one warning: the rest of status still runs.
 layer_status() (
-  cd "$layer" || exit 0
-  lrem="$(git config --get branch.main.remote || echo origin)"
-  remote_ok "$lrem" || { echo "⚠ the layer's main follows an unusual remote: not checked"; exit 0; }
+  cd "$layer" 2>/dev/null || { echo "⚠ the personal layer could not be opened: not checked"; exit 0; }
+  why="$( (layer_ready) 2>&1 )" || { echo "⚠ the layer was not checked: $(printf '%s' "$why" | sed 's/^✗ //' | plain)"; exit 0; }
+  layer_ready
   (remote="$lrem"; private_remote) >/dev/null 2>&1 ||
     echo "⚠ the layer's remote is not a private repo only you can see (or it could not be checked): it holds your preferences and every project's documents. Make it private before anything else."
   git fetch -q --prune "$lrem" 2>/dev/null || { echo "⚠ could not reach the layer's remote: the layer was not checked"; exit 0; }
@@ -60,9 +64,11 @@ layer_status() (
   git rev-parse -q --verify "$up" >/dev/null || exit 0
   n="$(git rev-list --count "main..$up")"
   if [ "$n" != 0 ]; then
-    if git merge-base --is-ancestor main "$up"; then echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring"
-    else echo "· the layer: $n commit(s) on its remote's main, and this computer has its own: in the personal layer, from your terminal, git pull --rebase"; fi
-    layer_detail main "$up"
+    base="$(git merge-base main "$up" || true)"
+    [ -n "$base" ] || { echo "⚠ the layer's main shares no history with its remote's: look at it from your terminal"; exit 0; }
+    if [ "$base" = "$(git rev-parse main)" ]; then echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring"
+    else echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top"; fi
+    layer_detail "$base" "$up"
   fi
   git for-each-ref --format='%(refname)' "refs/remotes/$lrem/claude/" | while read -r ref; do
     b="${ref#refs/remotes/"$lrem"/}"
@@ -81,7 +87,14 @@ json_status() {
     echo "· $local_dir/cloud-session.json is not what this computer would write now (another kit version or other permissions): cloud.sh setup, then personal-sync.sh"
 }
 
+# status: each part on its own, so one that fails still lets the others speak
 status() {
-  said="$(code_status; layer_status; json_status)"
+  said=""
+  for part in code_status layer_status json_status; do
+    s="$($part 2>&1)" || s="${s:+$s
+}⚠ part of status could not run ($part)"
+    [ -z "$s" ] || said="${said:+$said
+}$s"
+  done
   if [ -n "$said" ]; then printf '%s\n' "$said" | plain; else echo "✓ nothing new from the cloud"; fi
 }

@@ -10,7 +10,7 @@ KIT_MIN='@KIT_MIN@'        # never a kit older than the one that printed this sc
 KIT_REPO='@KIT_REPO@'      # the kit's own repo is never worked in a cloud session
 EMBEDDED_NAME='@EMBEDDED_NAME@'
 attached_root=/home        # the cloud attaches each repo of the session as a folder of the user's home
-attached="${JQ_USER_HOME:-$attached_root/user}"
+attached="${JQ_USER_HOME:-$attached_root/user}"   # JQ_USER_HOME: the tests' stand-in; the cloud never sets it
 log="$HOME/jacquard-setup.txt"
 note() { printf '%s\n' "$*" >> "$log"; }
 embedded="$(cat <<'JACQUARD_CLOUD_SESSION_JSON'

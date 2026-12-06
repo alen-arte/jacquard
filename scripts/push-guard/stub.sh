@@ -34,8 +34,7 @@ overlap() { ov1="$(lower "$1")"; ov2="$(lower "$2")"; entry_matches "$ov1" "$ov2
 # No main branch named: main (everything not free is protected anyway). No free entry may match the main branch,
 # master or a branch that publishes; publish entries follow the same grammar, and never take a work branch's form.
 read_values() {
-  main="$(sed -nE 's/^- \*\*(Shared m|M)ain branch:\*\* *`?([A-Za-z0-9._\/-]+).*/\2/p' "$local_dir/project.md" 2>/dev/null | head -n 1)"
-  main="${main:-main}"
+  main="$(main_branch "$local_dir")"
   line_values 'Free branches' 'Free branches'; free="${vals% }"
   line_values 'Branches that publish or deploy' 'Branches that publish or deploy'; publish="$vals"
   line_values 'Branches only the user pushes[^*:]*' 'Branches only the user pushes'; publish="$publish$vals"

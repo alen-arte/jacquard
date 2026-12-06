@@ -56,13 +56,36 @@ out_has '⚠.*layer.*private' || fail "T8 a layer remote that is not private is 
 run setup || fail "T9 setup fails: $(cat "$tmp/out")"
 run status
 out_has 'cloud.sh setup' && fail "T9 a fresh cloud-session.json is not named as stale: $(cat "$tmp/out")"
-sed -i 's/9\.9\.9/9.9.8/' "$p/cloud-session.json"
+sed_i 's/9\.9\.9/9.9.8/' "$p/cloud-session.json"
 run status
 out_has 'cloud-session.json.*cloud.sh setup' || fail "T9 another kit version is named: $(cat "$tmp/out")"
 run setup
-sed -i 's/"Bash(npx supabase db reset\*)", //' .claude/settings.local.json
+sed_i 's/"Bash(npx supabase db reset\*)", //' .claude/settings.local.json
 run status
 out_has 'cloud-session.json.*cloud.sh setup' || fail "T9 other permissions are named (mutation: a rule taken out): $(cat "$tmp/out")"
+
+# T11 a branch on the remote that no cloud session made and that has no twin here (a bot's, a teammate's, one
+# deleted here) is not offered as cloud work
+cloud_session claude/bot; cloud_commit "$cs" bot.txt x; cloud_send "$cs" dependabot/npm-x
+run status
+out_has 'dependabot' && fail "T11 a branch that is not claude/ and has no twin here is named: $(cat "$tmp/out")"
+
+# T12 the layer and its remote went apart: what the cloud sent is described, and bring is the way (never a pull)
+(cd "$layer" && git fetch -q && git merge -q --ff-only origin/main)
+echo local >> "$p/project.md"; commit_layer local
+cloud_session claude/apart; cloud_commit "$cl" projects/demo/docs/apart.md x
+(cd "$cl" && git rm -q projects/demo/docs/roadmap.md && git commit -q -m del); cloud_send "$cl" main
+run status
+out_has 'layer.*cloud.sh bring' || fail "T12 a layer that went apart: cloud.sh bring: $(cat "$tmp/out")"
+out_has 'pull --rebase' && fail "T12 never a pull that skips the check: $(cat "$tmp/out")"
+out_has '1 file(s) deleted' || fail "T12 deletions from the cloud are counted: $(cat "$tmp/out")"
+
+# T13 a layer it cannot read (not on main): one warning, and the code branches are still named; exit 0
+(cd "$layer" && git switch -q -c side)
+run status || fail "T13 status fails when the layer is not on main: $(cat "$tmp/out")"
+out_has '⚠.*layer' || fail "T13 says the layer was not checked: $(cat "$tmp/out")"
+out_has 'claude/fix-a' || fail "T13 the code branches are still named: $(cat "$tmp/out")"
+(cd "$layer" && git switch -q main)
 
 # T10 never in the cloud, never during Away
 CLAUDE_CODE_REMOTE=true run status && fail "T10 status runs in a cloud session"

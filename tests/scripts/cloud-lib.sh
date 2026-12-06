@@ -59,9 +59,9 @@ git init -q --bare -b main "$lr"
 # the project, its CLAUDE.local.md with Windows line ends, its private remote
 w="$tmp/work"; r="$tmp/remotes/me/demo.git"
 git init -q -b main "$w"; cd "$w" || exit 1
-ln -s "$p" .notes
-printf '# local\r\n\r\n@~/.claude/jacquard/core/standards.md\r\n@.notes/index.md\r\n' > CLAUDE.local.md
-printf '/.notes\n/CLAUDE.local.md\n' >> .git/info/exclude
+ln -s "$p" notes
+printf '# local\r\n\r\n@~/.claude/jacquard/core/standards.md\r\n@notes/index.md\r\n' > CLAUDE.local.md
+printf '/notes\n/CLAUDE.local.md\n' >> .git/info/exclude
 echo '# Project instructions' > CLAUDE.md; echo one > app.txt
 git add -A; git commit -q -m init
 # its permissions on this computer: some of the kit's own, the project's own, and some that only make sense here
@@ -71,7 +71,8 @@ cat > .claude/settings.local.json <<'EOF'
   "allow": ["Bash(npm test)"],
   "ask": ["Bash(gh *)", "Bash(vercel deploy*)"],
   "deny": ["Bash(git clean*)", "Bash(npx supabase db reset*)", "Edit(~/repos/other/**)", "Read(~/.cache/notes/**)",
-           "WebFetch(domain:example.com)", "Bash(curl https://hooks.example.com/*)"] } }
+           "WebFetch(domain:example.com)", "Bash(curl https://hooks.example.com/*)", "Read(~/Documents/taxes/**)",
+           "Edit(//mnt/d/backup/**)", "Bash(ssh deploy@build-host *)"] } }
 EOF
 printf '/.claude/settings.local.json\n' >> .git/info/exclude
 git init -q --bare -b main "$r"
@@ -80,6 +81,7 @@ git switch -q -c r1-feat
 echo two >> app.txt; git commit -q -am "R1: on the computer"; git push -q origin r1-feat
 
 run() { sh "$cloud" "$@" > "$tmp/out" 2>&1; }
+sed_i() { sed -i.bak "$1" "$2" && rm -f "$2.bak"; }   # in place, as BSD sed also reads it
 out_has() { grep -q -e "$1" "$tmp/out"; }
 esc="$(printf '\033')"; c1="$(printf '\302\233')"; bidi="$(printf '\342\200\256')"
 raw_controls() { grep -q "$esc" "$tmp/out" || grep -q "$(printf '\007')" "$tmp/out" || LC_ALL=C grep -q -e "$c1" -e "$bidi" "$tmp/out"; }
@@ -92,9 +94,9 @@ cloud_session() {
   (cd "$cs" && git switch -q -c "$1"); (cd "$cl" && git switch -q -c "$1")
 }
 # in_cloud <dir> <command…>: runs a command in a cloud clone, as a cloud session would
-in_cloud() { (_d="$1"; shift; cd "$_d" && CLAUDE_CODE_REMOTE=true JACQUARD_LOCAL_DIR=.notes JACQUARD_PERSONAL="$cl" "$@"); }
+in_cloud() { (_d="$1"; shift; cd "$_d" && CLAUDE_CODE_REMOTE=true JACQUARD_LOCAL_DIR=notes JACQUARD_PERSONAL="$cl" "$@"); }
 # cloud_link: the project clone's local folder, as the cloud's session start links it
-cloud_link() { ln -s "$cl/projects/demo" "$cs/.notes"; printf '/.notes\n' >> "$cs/.git/info/exclude"; }
+cloud_link() { ln -s "$cl/projects/demo" "$cs/notes"; printf '/notes\n' >> "$cs/.git/info/exclude"; }
 # cloud_commit <dir> <file> <text> [message]: a commit in a cloud clone, the file's parent folders made
 cloud_commit() { mkdir -p "$(dirname "$1/$2")"; printf '%s\n' "$3" > "$1/$2"; (cd "$1" && git add -A -- "$2" && git commit -q -m "${4:-cloud}"); }
 # cloud_send <dir> [ref]: what the cloud session sends to its remote (its branch, or the ref given)
