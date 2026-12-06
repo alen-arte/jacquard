@@ -61,6 +61,17 @@ confined() {
   return 1
 }
 
+# layer_position <a> <b>: where commit a stands against b: same, behind (b holds a and more), ahead, apart (each has
+# commits the other lacks) or unrelated (no history in common). The one reading of the layer's main against its
+# remote's, for status, bring and the cloud's backup.
+layer_position() {
+  [ "$(git rev-parse "$1")" != "$(git rev-parse "$2")" ] || { echo same; return 0; }
+  if git merge-base --is-ancestor "$1" "$2"; then echo behind
+  elif git merge-base --is-ancestor "$2" "$1"; then echo ahead
+  elif git merge-base "$1" "$2" >/dev/null 2>&1; then echo apart
+  else echo unrelated; fi
+}
+
 # layer_deleted <base> <tip>: run in the layer. One line counting the files deleted from base to tip; nothing when none.
 layer_deleted() {
   _n="$(git diff --name-only --no-renames --diff-filter=D "$1" "$2" | grep -c . || true)"

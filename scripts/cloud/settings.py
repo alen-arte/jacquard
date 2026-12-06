@@ -19,6 +19,10 @@ KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 RULE = re.compile(r"[A-Za-z]+(\([^\n\r]*\))?\Z")                         # Tool or Tool(…), one line
 # not a command of the project's own: a path of this computer (home, absolute), a URL, a domain, an address, a token
 NOT_A_COMMAND = re.compile(r"~/|//|/home/|/Users/|://|domain:|@|[A-Za-z0-9_-]{32,}")
+# a command rule naming an absolute path (a / not right after a letter, digit, ".", "_" or "-": /opt, --file=/srv,
+# KEY=/var, '/x', */x) or a Windows drive: a path of this computer. Edit and Read rules are left to NOT_A_COMMAND:
+# there a single leading / is the project's own folder
+ABSOLUTE_IN_COMMAND = re.compile(r"Bash\(.*(?:(?<![A-Za-z0-9._-])/|[A-Za-z]:\\)")
 PROTECTED = "protected-push.sh"   # a protected push goes from the computer, where the push guard runs
 # what a cloud session never edits: the kit, its own settings and instructions, the file that set them
 FIXED_DENY = ["Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)", "Edit(~/.claude/skills/**)",
@@ -50,7 +54,7 @@ def floor(template, local, project):
 def own_rules(rules, kit_rules):
     """The project's own command rules: not the kit's, nothing about this computer's paths, no URL, domain or token."""
     return [r for r in dict.fromkeys(rules) if isinstance(r, str) and RULE.match(r) and r not in kit_rules
-            and not NOT_A_COMMAND.search(r)]
+            and not NOT_A_COMMAND.search(r) and not ABSOLUTE_IN_COMMAND.match(r)]
 
 
 def to_json(src, template, repo, local, kit):
@@ -61,6 +65,11 @@ def to_json(src, template, repo, local, kit):
     except FileNotFoundError:
         perms = {}
     kit_perms = floor(template, local, "project")["permissions"]
+    kept = [r for r in perms.get("deny", []) if isinstance(r, str) and r not in kit_perms["deny"]
+            and r not in own_rules([r], kit_perms["deny"])]
+    if kept:   # a deny rule that stays here leaves the cloud without it: said every time
+        print("deny rules that stay on this computer (they name its paths, an address or a token), so cloud sessions "
+              "do not have them: " + ", ".join(kept), file=sys.stderr)
     print(json.dumps({"repo": repo, "local": local, "kit": kit,
                       "permissions": {k: own_rules(perms.get(k, []), kit_perms[k]) for k in ("deny", "ask")}},
                      indent=2, ensure_ascii=False))

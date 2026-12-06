@@ -63,20 +63,22 @@ kept="$( [ $committed = 0 ] || echo ' (the commit stays here)')"
 up="refs/remotes/$remote/main"
 
 if [ "$cloud" = 1 ]; then
-  . "$here/cloud/rule.sh"   # confined
+  . "$here/cloud/rule.sh"   # confined, layer_position
   git fetch -q "$remote" "+refs/heads/main:$up" 2>/dev/null || die "could not reach $remote: nothing pushed$kept"
   [ -n "$(git rev-list -n 1 "$up..HEAD")" ] || { echo "✓ nothing to back up for $name"; exit 0; }
   base="$(git merge-base "$up" HEAD)" || die "the layer here shares no history with its remote's main: nothing pushed$kept"
   confined "$base" HEAD "$name" ||
     die "the layer here holds changes besides $name's plain documents (above): from the cloud only those go up. Nothing pushed$kept"
-  if [ "$base" = "$(git rev-parse "$up")" ]; then
+  why="the layer's main moved since this session started"
+  if [ "$(layer_position HEAD "$up")" = ahead ]; then
     printf "Backing up to the layer's main:\n%s\n" "$(git log --format='%h %s' "$up..HEAD" | plain | sed 's/^/  /')"
     git push -q "$remote" HEAD:refs/heads/main 2>/dev/null && { echo "✓ personal layer backed up"; exit 0; }
+    why="could not send to the layer's main (its remote refused, or another session moved it just now)"
   fi
-  # the layer's main moved since this session started: the work goes up on a claude/ branch the computer brings
+  # main cannot take it: the work goes up on a claude/ branch the computer brings
   case "$branch" in claude/*) lb="$branch" ;; *) lb="claude/layer-$name-$(git rev-parse --short=8 HEAD)" ;; esac
   git push -q "$remote" "HEAD:refs/heads/$lb" || die "could not back up to the layer's $lb either: nothing pushed$kept"
-  echo "⚠ the layer's main moved since this session started: backed up on the layer's $lb instead. On the computer: cloud.sh bring --layer $lb"
+  echo "⚠ $why: backed up on the layer's $lb instead. On the computer: cloud.sh bring --layer $lb"
   exit 0
 fi
 
@@ -91,7 +93,7 @@ if [ $st = 2 ]; then   # first backup: the remote has no main yet
   echo "✓ personal layer backed up"; exit 0
 fi
 git fetch -q "$remote" "+refs/heads/main:$up" || die "could not reach $remote: nothing pushed$kept"
-git merge-base --is-ancestor "$up" main || die "the layer's remote has commits this computer does not have: bring them in first (cloud.sh bring, which checks what a cloud session sent; for another computer's, in the personal layer from your terminal, git pull --rebase), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')"
+git merge-base --is-ancestor "$up" main || die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')"
 ahead="$(git log --format='%h %s' "$up..main" | plain)"
 [ -n "$ahead" ] || { echo "✓ nothing to back up for $name"; exit 0; }
 printf 'Backing up to %s:\n%s\n' "$slug" "$(printf '%s\n' "$ahead" | sed 's/^/  /')"

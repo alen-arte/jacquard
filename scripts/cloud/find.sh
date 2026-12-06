@@ -63,13 +63,12 @@ layer_status() (
   up="refs/remotes/$lrem/main"
   git rev-parse -q --verify "$up" >/dev/null || exit 0
   n="$(git rev-list --count "main..$up")"
-  if [ "$n" != 0 ]; then
-    base="$(git merge-base main "$up" || true)"
-    [ -n "$base" ] || { echo "⚠ the layer's main shares no history with its remote's: look at it from your terminal"; exit 0; }
-    if [ "$base" = "$(git rev-parse main)" ]; then echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring"
-    else echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top"; fi
-    layer_detail "$base" "$up"
-  fi
+  case "$(layer_position main "$up")" in
+    unrelated) echo "⚠ the layer's main shares no history with its remote's: look at it from your terminal"; exit 0 ;;
+    behind) echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring" ;;
+    apart) echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top" ;;
+  esac
+  [ "$n" = 0 ] || layer_detail "$(git merge-base main "$up")" "$up"
   git for-each-ref --format='%(refname)' "refs/remotes/$lrem/claude/" | while read -r ref; do
     b="${ref#refs/remotes/"$lrem"/}"
     branch_ok "$b" || continue
