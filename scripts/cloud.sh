@@ -8,18 +8,21 @@
 #   cloud.sh status                     what the cloud brought: code branches, the layer's main, layer branches; only reads
 #   cloud.sh bring                      the layer's main, forward, when all it brings is plain documents in project
 #                                       folders; this computer's own layer commits go on top
-#   cloud.sh bring --layer <b>          a layer branch a cloud session left (its main had moved): this project's folder only
+#   cloud.sh bring --layer <b>          a layer branch a cloud session left (its main had moved): this project's folder
+#                                       only; a layer's main behind its remote's comes forward first, with the same check
 #   cloud.sh bring <branch>             a branch of the cloud remote, merged into this one; on the main branch, a local
 #                                       branch of the same name. Stops (exit 3) when files that run or instruct arrive,
-#                                       naming the branch's tip
-#   cloud.sh accept-runs <branch> <tip> the same, once the user said yes to those files, only while the branch is still
-#                                       at that tip (no permission rule allows it: it always asks)
+#                                       or a .gitignore stops ignoring files here, naming the branch's whole commit id
+#   cloud.sh accept-runs <branch> <tip> the same, once the user said yes to those files, only with that whole commit id
+#                                       and while the branch is still at it (no permission rule allows it: it always asks)
+# Every bring refuses (exit 1, never accepted) what would write over, or start following, a file git does not follow
+# here (an ignored or new file, the local folder's link).
 #   cloud.sh setup                      writes this project's cloud-session.json in the layer: what its cloud sessions get
 #   cloud.sh setup-script [<p>]         prints the cloud environment's setup script; with <p>, that project's
 #                                       cloud-session.json inside (one environment per project)
 # The cloud remote is the one this repo's own git config names (jacquard.cloudRemote), else origin. The push guard
 # lets claude/… branches go only to the one it was given (that setting, or origin when project.md › Git names it).
-# Exit 0 done · 1 refused · 2 usage · 3 stopped: files that run arrived. Needs git, gh, python3 and iconv.
+# Exit 0 done · 1 refused · 2 usage · 3 stopped: files that run arrived, or a .gitignore stops ignoring files. Needs git, gh, python3 and iconv.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
 . "$here/common.sh"   # die, cloud_remote, remote_ok, local_folder, layer_project, away_active; its parts use more

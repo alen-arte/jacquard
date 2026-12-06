@@ -26,6 +26,12 @@ run bring claude/o2 && fail "O2 a branch writes through the local folder's link"
 [ -L notes ] || fail "O2 the local folder is still a link"
 grep -q 'instructions from the cloud' "$p/index.md" && fail "O2 the project's index was not written"
 out_has notes || fail "O2 the local folder is named: $(cat "$tmp/out")"
+# O2b a link here that git neither follows nor ignores: a branch that needs a folder there stops, named for the link
+ln -s "$tmp" linkdir
+cloud_session claude/o2b r1-feat; cloud_commit "$cs" linkdir/x.md x; cloud_send "$cs"
+run bring claude/o2b && fail "O2b a branch writes through an untracked link"
+out_has 'through a link or a file here: linkdir/x.md' || fail "O2b names the cause: $(cat "$tmp/out")"
+rm -f linkdir
 
 # O3 a new file here that git does not follow yet: a plain message, not a conflict
 echo draft > draft.txt
@@ -34,6 +40,7 @@ run bring claude/o3 && fail "O3 a new file here is written over"
 grep -qx draft draft.txt || fail "O3 the file stays"
 out_has 'draft.txt' || fail "O3 the file is named: $(cat "$tmp/out")"
 out_has 'conflict' && fail "O3 no talk of a conflict: $(cat "$tmp/out")"
+out_has 'a file here git does not follow: draft.txt' || fail "O3 names the cause: $(cat "$tmp/out")"
 rm -f draft.txt
 
 # O6 a name git quotes (a " in it) is read back and checked like any other: an ignored one here stops the bring
@@ -55,6 +62,12 @@ printf '/notes-private.md\n' >> .git/info/exclude
 cloud_session claude/o8 r1-feat; cloud_commit "$cs" notes-private.md cloud; cloud_send "$cs"
 run bring claude/o8; st=$?; [ "$st" = 1 ] || fail "O8 a path ignored here stops the bring (exit 1, got $st): $(cat "$tmp/out")"
 [ -e notes-private.md ] && fail "O8 nothing came"
+out_has 'ignored on this computer: notes-private.md' || fail "O8 names the cause: $(cat "$tmp/out")"
+out_has 'stop ignoring' || fail "O8 gives the step for an ignored path, not only moving a file: $(cat "$tmp/out")"
+# a name that starts with a colon is still a name, not a pathspec
+printf '/:x\n' >> .git/info/exclude
+cloud_session claude/o8b r1-feat; (cd "$cs" && echo x > ./:x && git add -- ./:x && git commit -q -m colon); cloud_send "$cs"
+run bring claude/o8b; st=$?; [ "$st" = 1 ] || fail "O8 an ignored name starting with a colon stops the bring (exit 1, got $st): $(cat "$tmp/out")"
 
 # O9 a followed file this computer hides its changes in (skip-worktree, a common way to keep keys out): a cloud change
 # to it stops the bring, the local copy stays
@@ -65,6 +78,7 @@ for flag in skip-worktree assume-unchanged; do
   run bring "claude/o9-$flag"; st=$?; [ "$st" = 1 ] || fail "O9 a hidden change ($flag) stops the bring (exit 1, got $st): $(cat "$tmp/out")"
   grep -qx 'local key' conf.txt || fail "O9 the local copy stays ($flag)"
   out_has conf.txt || fail "O9 the file is named ($flag): $(cat "$tmp/out")"
+  out_has 'before changing anything' && ! out_has 'merge --abort' || fail "O9 says nothing was started ($flag): $(cat "$tmp/out")"
   git update-index "--no-$flag" conf.txt; git checkout -q -- conf.txt
 done
 
@@ -77,6 +91,29 @@ run bring claude/o10
 grep -qx 'ignored here' new/mine.txt || fail "O10 the ignored file in the renamed folder stays: $(cat "$tmp/out")"
 ! git rev-parse -q --verify MERGE_HEAD >/dev/null || git merge --abort
 git reset -q --hard "$h0"; rm -rf new
+
+# O11 a file this branch stopped following and now ignores, which the cloud branch never touched: a merge keeps it
+# out, so the bring goes on and the file stays as it is here
+echo k > keep.txt; git add keep.txt; git commit -q -m keep; git push -q origin r1-feat
+cloud_session claude/o11 r1-feat; cloud_commit "$cs" o11.txt x; cloud_send "$cs"
+git rm -q --cached keep.txt; printf '/keep.txt\n' >> .git/info/exclude; git commit -q -m 'stop following keep.txt'
+echo 'mine now' > keep.txt
+run bring claude/o11 || fail "O11 a file the cloud never touched stops the bring: $(cat "$tmp/out")"
+grep -qx 'mine now' keep.txt && [ -f o11.txt ] || fail "O11 the cloud's file came and the local one stayed"
+
+# O12 a .gitignore the cloud changed so a file ignored here would show as new (the next git add would commit it): stops
+# like files that run (exit 3), naming the .gitignore and the file; one that only adds lines goes on
+printf '/secret.key\n' > .gitignore; git add .gitignore; git commit -q -m ignore; git push -q origin r1-feat
+echo 'real key' > secret.key
+cloud_session claude/o12 r1-feat; cloud_commit "$cs" .gitignore '/other.txt'; cloud_send "$cs"
+h="$(git rev-parse HEAD)"; run bring claude/o12; st=$?
+[ "$st" = 3 ] && [ "$(git rev-parse HEAD)" = "$h" ] || fail "O12 a .gitignore that stops ignoring a file here stops the bring (exit 3, got $st): $(cat "$tmp/out")"
+out_has '\.gitignore' && out_has 'secret.key' || fail "O12 the .gitignore and the file are named: $(cat "$tmp/out")"
+out_has '\.env' && fail "O12 a file another rule ignores (info/exclude) is not named: $(cat "$tmp/out")"
+cloud_session claude/o12b r1-feat; (cd "$cs" && printf '!secret.key\n' >> .gitignore && git add .gitignore && git commit -q -m neg); cloud_send "$cs"
+run bring claude/o12b; st=$?; [ "$st" = 3 ] || fail "O12 a negation that stops ignoring a file here stops the bring (exit 3, got $st)"
+cloud_session claude/o12c r1-feat; (cd "$cs" && printf '/more.log\n' >> .gitignore && git add .gitignore && git commit -q -m more); cloud_send "$cs"
+run bring claude/o12c || fail "O12 a .gitignore that only adds lines stops the bring: $(cat "$tmp/out")"
 
 # O4 on the main branch (bring makes a branch of its own there): the same check, still on main, no branch made
 git switch -q main
@@ -102,6 +139,8 @@ rm -f "$p/private.md"
 # H1 a hooks folder inside the app (React's src/hooks) is ordinary code: merged, no stop
 cloud_session claude/h1 r1-feat; cloud_commit "$cs" src/hooks/useThing.ts 'export {}'; cloud_send "$cs"
 run bring claude/h1 || fail "H1 src/hooks stops the bring: $(cat "$tmp/out")"
+cloud_session claude/h1b r1-feat; cloud_commit "$cs" docs/requirements/spec.md 'what it does'; cloud_send "$cs"
+run bring claude/h1b || fail "H1 a folder of product requirements stops the bring: $(cat "$tmp/out")"
 # H2 hooks/ at the top, and the folder git runs hooks from (core.hooksPath), stop it
 cloud_session claude/h2 r1-feat; cloud_commit "$cs" hooks/pre-commit x; cloud_send "$cs"
 run bring claude/h2; st=$?; [ "$st" = 3 ] || fail "H2 hooks/ at the top stops the bring with exit 3 (got $st)"
@@ -118,7 +157,8 @@ for f in .eslintrc.cjs web/.eslintrc.cjs .prettierrc.js .idea/workspace.xml .cur
     .lintstagedrc.json .huskyrc .simple-git-hooks.json .yarn/plugins/p.cjs .pnp.cjs bunfig.toml mise.toml .mise/config.toml \
     flake.nix shell.nix .devcontainer.json .cargo/config.toml build.rs Cargo.toml build.gradle.kts settings.gradle \
     gradle/wrapper/gradle-wrapper.properties pom.xml .mvn/jvm.config CMakeLists.txt cmake/x.cmake Gemfile .lfsconfig \
-    .github/actions/a/action.yml; do
+    .github/actions/a/action.yml lefthook.toml .lefthook.jsonc .config/mise.toml mise.local.toml default.nix \
+    composer.json uv.toml; do
   b="claude/r1-$(printf '%s' "$f" | tr -c 'a-z0-9' -)"
   cloud_session "$b" r1-feat; cloud_commit "$cs" "$f" x; cloud_send "$cs"
   run bring "$b"; st=$?
@@ -150,6 +190,7 @@ h="$(lhead)"; run bring && fail "L8 a rebase that cannot finish is reported as d
 out_has 'same lines (in projects/demo/project.md)' || fail "L8 the file both sides changed is named: $(cat "$tmp/out")"
 out_has "git rebase $(rmain)" || fail "L8 the next step takes the commit that was checked: $(cat "$tmp/out")"
 out_has 'pull' && fail "L8 never a pull, which takes what was not checked: $(cat "$tmp/out")"
+out_has 'rebase --continue' || fail "L8 names how to finish the rebase: $(cat "$tmp/out")"
 git --git-dir="$lr" update-ref refs/heads/main "$prev"; (cd "$layer" && git reset -q --hard "$prev" && git fetch -q origin)
 
 # L9 bring --layer when the layer's main here is behind its remote's: main comes forward first (with its own check),
@@ -163,5 +204,29 @@ cloud_session claude/l9c; cloud_commit "$cl" preferences.md 'by hand'; cloud_sen
 cloud_session claude/l9d; cloud_commit "$cl" projects/demo/docs/l9d.md l9d; cloud_send "$cl"
 h="$(lhead)"; run bring --layer claude/l9d && fail "L9 a main that moved outside the project folders comes in through --layer"
 [ "$(lhead)" = "$h" ] || fail "L9 nothing moved"
+out_has 'git log -p' || fail "L9 gives a checked next step for changes outside the project folders: $(cat "$tmp/out")"
+git --git-dir="$lr" update-ref refs/heads/main "$(lhead)"
+
+# L9 the same when this computer also has layer commits of its own: they go on top of the cloud's main, then the branch
+echo mine > "$p/docs/l9-mine.md"; commit_layer mine
+cloud_session claude/l9f; cloud_commit "$cl" projects/other/index.md 'other again'; cloud_send "$cl" main
+cloud_session claude/l9g; cloud_commit "$cl" projects/demo/docs/l9g.md l9g; cloud_send "$cl"
+run bring --layer claude/l9g || fail "L9 bring --layer refuses when the layer went apart: $(cat "$tmp/out")"
+[ -f "$p/docs/l9g.md" ] && [ -f "$p/docs/l9-mine.md" ] || fail "L9 both sides' files are here (apart)"
+(cd "$layer" && git merge-base --is-ancestor "$(rmain)" main) || fail "L9 the cloud's main is under this computer's commits"
+# after main came forward, a branch that is refused says main did move
+cloud_session claude/l9h; cloud_commit "$cl" projects/other/index.md 'once more'; cloud_send "$cl" main
+cloud_session claude/l9i; cloud_commit "$cl" projects/other/x.md x; cloud_send "$cl"
+run bring --layer claude/l9i && fail "L9 a branch touching another project is merged"
+out_has 'main did come forward' || fail "L9 says main came forward though the branch did not: $(cat "$tmp/out")"
+(cd "$layer" && git reset -q --hard "$(rmain)")
+
+# L10 a change not backed up in another project's folder: named, with where to back it up from
+echo computer2 > "$p/docs/l10.md"; commit_layer l10
+cloud_session claude/l10; cloud_commit "$cl" projects/demo/docs/l10b.md x; cloud_send "$cl" main
+echo dirty >> "$layer/projects/other/index.md"
+run bring && fail "L10 bring goes on with a change not backed up"
+out_has 'projects/other/index.md' || fail "L10 the change not backed up is named: $(cat "$tmp/out")"
+(cd "$layer" && git checkout -q -- projects/other/index.md)
 
 finish cloud-bring-safe

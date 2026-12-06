@@ -1,7 +1,7 @@
 # Jacquard cloud sync, sourced by cloud.sh: the checks on what a cloud branch would write into a repo here, run before
-# bring.sh lets git write anything. code_runs names what would run or instruct on this computer (the user may say
-# yes to it); no_overwrite refuses what would replace or delete something git does not follow here (never accepted).
-# Needs common.sh (die, plain, capped, lower).
+# bring.sh lets git write anything. code_runs and unignores name what the user may say yes to; no_overwrite refuses
+# what would replace, delete or start following something git does not follow here (never accepted).
+# Needs common.sh (plain, capped, lower) and cloud.sh's tmpd.
 
 # hooks_dir: the folder git runs this repo's hooks from, when core.hooksPath puts it inside the repo: from the top,
 # lower case, without ./ or a trailing /. Nothing when it is not set or points outside.
@@ -24,55 +24,96 @@ code_runs() {
     { split($1, m, " "); f = $2; l = tolower(f) }
     substr(f, 1, 1) == "\"" || m[1] ~ /^:(120000|160000|100755)$/ || m[2] ~ /^(120000|160000|100755)$/ { print f; next }
     l ~ /^\.?(git-?)?hooks\// || (hp != "" && (l == hp || index(l, hp "/") == 1)) || l ~ /^\.github\/(workflows|actions)(\/|$)/ { print f; next }
-    l ~ /(^|\/)(\.(claude|husky|vscode|devcontainer|githooks|idea|cursor|zed|yarn|mise|cargo|mvn)|gradle\/wrapper|requirements)\// { print f; next }
+    l ~ /(^|\/)(\.(claude|husky|vscode|devcontainer|githooks|idea|cursor|zed|yarn|mise|cargo|mvn)|gradle\/wrapper)\// { print f; next }
     # package managers and builds an install or an editor runs
-    l ~ /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|bunfig\.toml|\.pnp\.(cjs|loader\.mjs)|\.npmrc|\.yarnrc[^\/]*|\.pnpmfile\.cjs|makefile|gemfile|setup\.py|setup\.cfg|pyproject\.toml|requirements[^\/]*\.txt|pipfile(\.lock)?|poetry\.lock|uv\.lock|cargo\.toml|build\.rs|(build|settings)\.gradle[^\/]*|pom\.xml|cmakelists\.txt|[^\/]*\.cmake)$/ { print f; next }
+    l ~ /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|bunfig\.toml|\.pnp\.(cjs|loader\.mjs)|\.npmrc|\.yarnrc[^\/]*|\.pnpmfile\.cjs|makefile|gemfile|composer\.json|setup\.py|setup\.cfg|pyproject\.toml|requirements[^\/]*\.txt|requirements\/[^\/]*\.(txt|in)|pipfile(\.lock)?|poetry\.lock|uv\.lock|uv\.toml|cargo\.toml|build\.rs|(build|settings)\.gradle[^\/]*|pom\.xml|cmakelists\.txt|[^\/]*\.cmake)$/ { print f; next }
     # commits, checks, cd into the folder, the editor, Claude
-    l ~ /(^|\/)(\.gitattributes|\.gitmodules|\.lfsconfig|\.pre-commit-config\.yaml|\.?lefthook(-local)?\.ya?ml|\.lintstagedrc[^\/]*|\.huskyrc[^\/]*|\.simple-git-hooks[^\/]*|conftest\.py|noxfile\.py|tox\.ini|pytest\.ini|\.envrc|\.?mise\.toml|(flake|shell|devenv)\.nix|\.devcontainer\.json|[^\/]*\.code-workspace|[^\/]*\.config\.(js|ts|mjs|cjs|mts|cts)|\.[^\/]*rc\.(js|ts|mjs|cjs|mts|cts)|claude[^\/]*\.md|\.mcp\.json)$/ { print f; next }
+    l ~ /(^|\/)(\.gitattributes|\.gitmodules|\.lfsconfig|\.pre-commit-config\.yaml|\.?lefthook(-local)?\.(ya?ml|jsonc?|toml)|\.lintstagedrc[^\/]*|\.huskyrc[^\/]*|\.simple-git-hooks[^\/]*|conftest\.py|noxfile\.py|tox\.ini|pytest\.ini|\.envrc|\.?mise(\.local)?\.toml|(flake|shell|devenv|default)\.nix|\.devcontainer\.json|[^\/]*\.code-workspace|[^\/]*\.config\.(js|ts|mjs|cjs|mts|cts)|\.[^\/]*rc\.(js|ts|mjs|cjs|mts|cts)|claude[^\/]*\.md|\.mcp\.json)$/ { print f; next }
     l ~ /\.(sh|bash|zsh|ps1)$/ { print f }
   ' | plain | sort -u | tr '\n' ' '
 }
 
-# spec <path>: the path as a pathspec taken as is, any case when this repo ignores case
-spec() { if [ "$(git config --bool core.ignorecase 2>/dev/null)" = true ]; then printf ':(literal,icase)%s' "$1"; else printf ':(literal)%s' "$1"; fi; }
+# spec <path>: the path as a pathspec taken as is, any case when this repo ignores case (_ic, read by the caller)
+spec() { if [ "${_ic:-}" = true ]; then printf ':(literal,icase)%s' "$1"; else printf ':(literal)%s' "$1"; fi; }
 # tracked <path>: git follows that path here (a file, a link, or a folder holding followed files)
 tracked() { git ls-files --error-unmatch -- "$(spec "$1")" >/dev/null 2>&1; }
 # unfollowed <path>: something at that path, or under it, that git does not follow: new or ignored
 unfollowed() { [ -n "$(git ls-files -o --directory -- "$(spec "$1")" 2>/dev/null)" ]; }
 
-# overwrites <tip>: run where the tip is about to come in. The files the tip has and HEAD does not that git would
-# write over something it does not follow here (an ignored or new file, or a folder holding one), or through a link
-# or a file where the tip needs a folder (the local folder's link), or that this computer keeps out of git (ignored
-# here: once followed, local content would be committed). A name git quotes for a " or a \ is read back; one it quotes
-# for a control character cannot be checked: it counts. One per line, as git writes it.
-overwrites() {
-  git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A HEAD "$1" | while IFS= read -r _f; do
-    _rest="$_f"
-    case "$_f" in \"*)
-      _rest="${_f#\"}"; _rest="${_rest%\"}"
-      if printf '%s' "$_rest" | grep -q '\\[^"\\]'; then printf '%s\n' "$_f"; continue; fi
-      _rest="$(printf '%s' "$_rest" | sed 's/\\\(["\\]\)/\1/g')" ;;
-    esac
-    git check-ignore --no-index -q -- "$_rest" 2>/dev/null && { printf '%s\n' "$_f"; continue; }
-    _p=""
-    while :; do
-      _part="${_rest%%/*}"; _p="${_p:+$_p/}$_part"
-      if [ "$_part" = "$_rest" ]; then
-        if [ -e "$_p" ] || [ -L "$_p" ]; then unfollowed "$_p" && printf '%s\n' "$_f"; fi
-        break
-      fi
-      _rest="${_rest#*/}"
-      if [ -L "$_p" ] || { [ -e "$_p" ] && [ ! -d "$_p" ]; }; then tracked "$_p" || printf '%s\n' "$_f"; break; fi
-      [ -d "$_p" ] || break   # nothing here from this folder down
-    done
-  done | sort -u
+# unignores <base> <tip>: each .gitignore that base to tip changes so something ignored here may stop being ignored
+# (a line taken out, a ! line added), with the files that .gitignore ignores here now: those would show as new, and
+# the next git add would commit them. One line, plain; nothing when none.
+unignores() {
+  _ic="$(git config --bool core.ignorecase 2>/dev/null || true)"
+  git -c core.quotePath=false diff --name-only --no-renames "$1" "$2" | grep -E '(^|/)\.gitignore$' | while IFS= read -r _g; do
+    git diff --no-ext-diff --no-textconv -U0 "$1" "$2" -- "$(spec "$_g")" | grep -qE '^-[^-#[:space:]]|^\+!' || continue
+    _i="$(git ls-files -o -i --exclude-standard --directory -- "$(spec "$(dirname "$_g")")" | git check-ignore --no-index -v --stdin 2>/dev/null |
+      awk -F '\t' -v g="$_g:" 'index($1, g) == 1 { print $2 }' | plain | capped 5 | sed 's/^  //' | tr '\n' ' ')"
+    [ -z "$_i" ] || printf '%s (it ignores now: %s)\n' "$_g" "${_i% }"
+  done | plain | tr '\n' ' '
 }
 
-# no_overwrite <tip> <what comes>: stops, naming them, when the tip would write over a file git does not follow here
+# in_the_way <path>: why git would write that path over something it does not follow here, or nothing: a file there,
+# or under a folder there, that git does not follow; or a link or a file where the path needs a folder
+in_the_way() {
+  _rest="$1"; _p=""
+  while :; do
+    _part="${_rest%%/*}"; _p="${_p:+$_p/}$_part"
+    if [ "$_part" = "$_rest" ]; then
+      if [ -e "$_p" ] || [ -L "$_p" ]; then unfollowed "$_p" && echo "a file here git does not follow"; fi
+      return 0
+    fi
+    _rest="${_rest#*/}"
+    if [ -L "$_p" ] || { [ -e "$_p" ] && [ ! -d "$_p" ]; }; then tracked "$_p" || echo "through a link or a file here"; return 0; fi
+    [ -d "$_p" ] || return 0   # nothing here from this folder down
+  done
+}
+
+# overwrites <tip> [<base>]: run where the tip is about to come in. The files the tip has and HEAD does not that git
+# would write over something it does not follow here (in_the_way), or that this computer keeps out of git (ignored
+# here: once followed, local content would be committed). With base (a merge), only the paths the tip changed from
+# base: a merge leaves the others as they are here. A name git quotes for a " or a \ is read back; one it quotes for a
+# control character cannot be checked: it counts. One "<cause>: <path>" per line.
+overwrites() {
+  _ic="$(git config --bool core.ignorecase 2>/dev/null || true)"
+  git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A HEAD "$1" | sort > "$tmpd/added"
+  if [ -n "${2:-}" ]; then git -c core.quotePath=false diff --name-only --no-renames "$2" "$1" | sort | comm -12 "$tmpd/added" - > "$tmpd/cand"
+  else cp "$tmpd/added" "$tmpd/cand"; fi
+  : > "$tmpd/rest"
+  {
+    while IFS= read -r _f; do
+      case "$_f" in \"*)
+        _f="${_f#\"}"; _f="${_f%\"}"
+        if printf '%s' "$_f" | grep -q '\\[^"\\]'; then printf 'a name that cannot be checked: %s\n' "$_f"; continue; fi
+        _f="$(printf '%s' "$_f" | sed 's/\\\(["\\]\)/\1/g')" ;;
+      esac
+      _why="$(in_the_way "$_f")"
+      if [ -n "$_why" ]; then printf '%s: %s\n' "$_why" "$_f"; else printf '%s\n' "$_f" >> "$tmpd/rest"; fi
+    done < "$tmpd/cand"
+    # one check-ignore for the rest; ./ keeps a name that starts with a colon from reading as a pathspec
+    sed 's|^|./|' "$tmpd/rest" | tr '\n' '\000' | git check-ignore --no-index --stdin -z 2>/dev/null | tr '\000' '\n' |
+      sed 's|^\./||; s|^|ignored on this computer: |'
+  } | sort -u
+}
+
+# no_overwrite <tip> <what comes> [<base>]: 0 when the tip writes over nothing git does not follow here (overwrites);
+# else names each file with its cause and the step that serves it, and returns 1: the caller says what was done
 no_overwrite() {
-  _o="$(overwrites "$1")"
+  _o="$(overwrites "$1" "${3:-}")"
   [ -n "$_o" ] || return 0
-  printf '✗ %s would write over files here that git does not follow (ignored, or new and never committed), start following a file this computer keeps out of git, or bring a name that cannot be checked:\n%s\n' \
-    "$2" "$(printf '%s\n' "$_o" | plain | capped)" >&2
-  die "nothing done. Show them to the user. If one is this project's local folder or holds keys or settings, the cloud should not bring it. To take the cloud's version instead, move yours out of the way first"
+  {
+    printf '✗ %s would write over, or start following, files git does not follow here:\n' "$2"
+    printf '%s\n' "$_o" | plain | capped
+    echo "Show them to the user. What serves each:"
+    case "$_o" in *"a file here git does not follow: "*)
+      echo "  · a file here git does not follow (new, or ignored like a keys file): it stays as it is. To take the cloud's version, the user moves theirs out of the way first; if it holds keys or settings, the cloud should not bring it" ;; esac
+    case "$_o" in *"ignored on this computer: "*)
+      echo "  · ignored on this computer: git would start following a path this computer keeps out of git, and what is here would be committed. Only if the user wants it followed: stop ignoring it here on purpose (its line in .gitignore or .git/info/exclude), then bring again" ;; esac
+    case "$_o" in *"through a link or a file here: "*)
+      echo "  · through a link or a file here: the cloud puts a folder where this computer has a link or a file (this project's local folder is a link): the cloud branch should not bring it" ;; esac
+    case "$_o" in *"a name that cannot be checked: "*)
+      echo "  · a name that cannot be checked: the cloud branch should rename it" ;; esac
+    echo "This stop cannot be accepted: accept-runs does not take it."
+  } >&2
+  return 1
 }

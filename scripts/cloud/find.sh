@@ -46,7 +46,7 @@ layer_detail() {
   _i="$(layer_instructions "$1" "$2")"
   [ -z "$_i" ] || echo "  ⚠ instruction files written in the cloud: $_i"
   _d="$(layer_deleted "$1" "$2")"; [ -z "$_d" ] || echo "  $_d"
-  _o="$(git -c core.quotePath=false diff --name-only "$1" "$2" -- projects | grep -v "^projects/$name/" | grep -c . || true)"
+  _o="$(layer_others "$1" "$2")"
   [ "$_o" = 0 ] || echo "  $_o file(s) of other projects come too"
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
 }

@@ -1,5 +1,6 @@
-# Jacquard cloud sync, sourced by cloud.sh and, in a cloud session, by personal-sync.sh: the one rule for what may
-# come from the cloud into the personal layer, and what is named before it does. Needs common.sh and iconv.
+# Jacquard cloud sync, sourced by cloud.sh and by personal-sync.sh: the one rule for what may come from the cloud into
+# the personal layer, what is named before it does, and where the layer's main stands against its remote's
+# (layer_position). Needs common.sh and iconv.
 tab="$(printf '\t')"
 
 # doc_problem <name inside a project folder>: why that name may not come from the cloud, or nothing.
@@ -71,6 +72,9 @@ layer_position() {
   elif git merge-base "$1" "$2" >/dev/null 2>&1; then echo apart
   else echo unrelated; fi
 }
+
+# layer_others <base> <tip>: run in the layer. How many files from base to tip are in other projects' folders.
+layer_others() { git -c core.quotePath=false diff --name-only "$1" "$2" -- projects | grep -v "^projects/$name/" | grep -c . || true; }
 
 # layer_deleted <base> <tip>: run in the layer. One line counting the files deleted from base to tip; nothing when none.
 layer_deleted() {

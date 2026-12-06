@@ -17,6 +17,7 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/common.sh"   # die, plain, capped, local_folder, layer_project, layer_ready, away_active, private_remote; clears GIT_* paths
+. "$here/cloud/rule.sh"   # confined, layer_position
 
 [ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }
 cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" != true ] || cloud=1
@@ -63,7 +64,6 @@ kept="$( [ $committed = 0 ] || echo ' (the commit stays here)')"
 up="refs/remotes/$remote/main"
 
 if [ "$cloud" = 1 ]; then
-  . "$here/cloud/rule.sh"   # confined, layer_position
   git fetch -q "$remote" "+refs/heads/main:$up" 2>/dev/null || die "could not reach $remote: nothing pushed$kept"
   [ -n "$(git rev-list -n 1 "$up..HEAD")" ] || { echo "✓ nothing to back up for $name"; exit 0; }
   base="$(git merge-base "$up" HEAD)" || die "the layer here shares no history with its remote's main: nothing pushed$kept"
@@ -93,9 +93,12 @@ if [ $st = 2 ]; then   # first backup: the remote has no main yet
   echo "✓ personal layer backed up"; exit 0
 fi
 git fetch -q "$remote" "+refs/heads/main:$up" || die "could not reach $remote: nothing pushed$kept"
-git merge-base --is-ancestor "$up" main || die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')"
+case "$(layer_position main "$up")" in
+  same) echo "✓ nothing to back up for $name"; exit 0 ;;
+  unrelated) die "the layer's main shares no history with its remote's: look at it from your terminal. Nothing pushed$kept" ;;
+  behind|apart) die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')" ;;
+esac
 ahead="$(git log --format='%h %s' "$up..main" | plain)"
-[ -n "$ahead" ] || { echo "✓ nothing to back up for $name"; exit 0; }
 printf 'Backing up to %s:\n%s\n' "$slug" "$(printf '%s\n' "$ahead" | sed 's/^/  /')"
 git push -q "$remote" refs/heads/main:refs/heads/main
 echo "✓ personal layer backed up"
