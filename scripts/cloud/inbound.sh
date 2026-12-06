@@ -106,9 +106,9 @@ no_overwrite() {
     printf '%s\n' "$_o" | plain | capped
     echo "Show them to the user. What serves each:"
     case "$_o" in *"a file here git does not follow: "*)
-      echo "  · a file here git does not follow (new, or ignored like a keys file): it stays as it is. To take the cloud's version, the user moves theirs out of the way first; if it holds keys or settings, the cloud should not bring it" ;; esac
+      echo "  · a file here git does not follow (new, or ignored like a keys file): it stays as it is. To take the cloud's version, the user moves theirs out of the way first (an ignored one then stops as ignored on this computer, below); if it holds keys or settings, the cloud should not bring it" ;; esac
     case "$_o" in *"ignored on this computer: "*)
-      echo "  · ignored on this computer: git would start following a path this computer keeps out of git, and what is here would be committed. Only if the user wants it followed: stop ignoring it here on purpose (its line in .gitignore or .git/info/exclude), then bring again" ;; esac
+      echo "  · ignored on this computer: git would start following a path this computer keeps out of git, and what is here would be committed. Only if the user wants it followed: stop ignoring it here on purpose (its line in a .gitignore, .git/info/exclude or the file git config core.excludesFile names), then bring again" ;; esac
     case "$_o" in *"through a link or a file here: "*)
       echo "  · through a link or a file here: the cloud puts a folder where this computer has a link or a file (this project's local folder is a link): the cloud branch should not bring it" ;; esac
     case "$_o" in *"a name that cannot be checked: "*)

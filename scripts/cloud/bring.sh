@@ -1,6 +1,6 @@
 # Jacquard cloud sync, sourced by cloud.sh: the cloud's work comes here by merging, never by copying commits. Code by
 # merging its branch; the layer's documents by moving the layer's main forward. Each check runs on the commit id that
-# is then merged, never on a branch name a fetch could move in between. Needs rule.sh (confined, layer_position, layer_others),
+# is then merged, never on a branch name a fetch could move in between. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, layer_others),
 # inbound.sh (code_runs, unignores, no_overwrite) and find.sh (is_main).
 # How git runs here: the project's hooks off (a hook the cloud added never runs on the way in); no directory-rename
 # guess (a merge then writes only the paths no_overwrite checked); no submodule cloned from a .gitmodules that came.

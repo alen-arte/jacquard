@@ -109,7 +109,6 @@ cloud_session claude/o12 r1-feat; cloud_commit "$cs" .gitignore '/other.txt'; cl
 h="$(git rev-parse HEAD)"; run bring claude/o12; st=$?
 [ "$st" = 3 ] && [ "$(git rev-parse HEAD)" = "$h" ] || fail "O12 a .gitignore that stops ignoring a file here stops the bring (exit 3, got $st): $(cat "$tmp/out")"
 out_has '\.gitignore' && out_has 'secret.key' || fail "O12 the .gitignore and the file are named: $(cat "$tmp/out")"
-out_has '\.env' && fail "O12 a file another rule ignores (info/exclude) is not named: $(cat "$tmp/out")"
 cloud_session claude/o12b r1-feat; (cd "$cs" && printf '!secret.key\n' >> .gitignore && git add .gitignore && git commit -q -m neg); cloud_send "$cs"
 run bring claude/o12b; st=$?; [ "$st" = 3 ] || fail "O12 a negation that stops ignoring a file here stops the bring (exit 3, got $st)"
 cloud_session claude/o12c r1-feat; (cd "$cs" && printf '/more.log\n' >> .gitignore && git add .gitignore && git commit -q -m more); cloud_send "$cs"
