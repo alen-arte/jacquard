@@ -86,6 +86,7 @@ GH_COLLABORATORS=2 run && fail "P5 a remote with other collaborators gets nothin
 # P6 the remote went ahead: fetched, stopped, never merged; the local commit stays
 git clone -q "$r" "$tmp/elsewhere"; (cd "$tmp/elsewhere" && echo x > projects/other/x.md && git add -A && git commit -q -m "from elsewhere" && git push -q origin main)
 run && fail "P6 stops when the remote has commits this computer lacks"; grep -q 'does not have' "$tmp/out" || fail "P6 says why: $(cat "$tmp/out")"
+grep -q 'cloud.sh bring' "$tmp/out" && ! grep -q 'pull' "$tmp/out" || fail "P6 sends to cloud.sh bring, which checks what came, never to a pull: $(cat "$tmp/out")"
 remote_log | head -n 1 | grep -q "from elsewhere" || fail "P6 the remote is left as it was"
 (cd "$layer" && git log --format=%s -n 1) | grep -q "demo: docs" || fail "P6 the local commit stays"
 (cd "$layer" && git merge -q --ff-only 2>/dev/null; git pull -q --rebase origin main)

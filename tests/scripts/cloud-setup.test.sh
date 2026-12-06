@@ -27,6 +27,15 @@ out_has 'vercel deploy' && fail "U1 setup names only what changed: $(cat "$tmp/o
 sed_i 's/"Bash(git clean\*)", /"Bash(git clean*)", "Bash(npx supabase db reset*)", /' .claude/settings.local.json
 run setup; grep -q 'npx supabase db reset' "$json" || fail "U1 the rule is back"
 out_has 'added.*npx supabase db reset' || fail "U1 setup names the rule it added: $(cat "$tmp/out")"
+# U1b a command rule with an absolute path names this computer: it stays here; a project-relative Edit rule travels
+cp .claude/settings.local.json "$tmp/settings.bak"
+sed_i 's#"Bash(git clean\*)", #"Bash(git clean*)", "Bash(/opt/tools/deploy.sh *)", "Bash(cat /etc/hosts)", "Bash(deploy --file=/srv/x)", "Bash(KEY=/var/k run)", "Bash(git log origin/main)", "Edit(/src/generated/**)", #' .claude/settings.local.json
+run setup || fail "U1b setup fails: $(cat "$tmp/out")"
+grep -qE '/opt/tools|/etc/hosts|/srv/x|/var/k' "$json" && fail "U1b a command rule with an absolute path stays on this computer: $(cat "$json")"
+grep -q 'origin/main' "$json" || fail "U1b a command rule with a plain slash travels: $(cat "$json")"
+grep -q 'src/generated' "$json" || fail "U1b a project-relative Edit rule travels: $(cat "$json")"
+out_has 'stay on this computer' && out_has '/opt/tools' || fail "U1b setup names the deny rules that stay here: $(cat "$tmp/out")"
+cp "$tmp/settings.bak" .claude/settings.local.json; run setup
 
 # U2 setup refuses: a kit not at its version's tag, a cloud remote that is not private, the kit's own repo
 (cd "$kr" && git commit -q --allow-empty -m later)

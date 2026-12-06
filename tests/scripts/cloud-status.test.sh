@@ -33,6 +33,7 @@ out_has 'layer.*3 commit' || fail "T4 the layer's new commits are counted: $(cat
 out_has 'projects/demo/index.md' || fail "T4 an instruction file is named: $(cat "$tmp/out")"
 out_has '1 .*other project' || fail "T4 other projects' changes are counted: $(cat "$tmp/out")"
 out_has 'cloud.sh bring$\|cloud.sh bring ' || fail "T4 the command that brings the layer: $(cat "$tmp/out")"
+out_has 'this computer has its own' && fail "T4 a layer only behind is not said to have commits of its own: $(cat "$tmp/out")"
 
 # T5 a layer branch left by a session whose main moved: named with its command
 (cd "$cl" && git switch -q -c claude/docs-b && echo note > projects/demo/docs/note.md && git add -A && git commit -q -m note)
@@ -77,6 +78,7 @@ cloud_session claude/apart; cloud_commit "$cl" projects/demo/docs/apart.md x
 (cd "$cl" && git rm -q projects/demo/docs/roadmap.md && git commit -q -m del); cloud_send "$cl" main
 run status
 out_has 'layer.*cloud.sh bring' || fail "T12 a layer that went apart: cloud.sh bring: $(cat "$tmp/out")"
+out_has 'puts these on top' || fail "T12 says this computer's commits go on top: $(cat "$tmp/out")"
 out_has 'pull --rebase' && fail "T12 never a pull that skips the check: $(cat "$tmp/out")"
 out_has '1 file(s) deleted' || fail "T12 deletions from the cloud are counted: $(cat "$tmp/out")"
 

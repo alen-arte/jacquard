@@ -65,6 +65,18 @@ echo w >> "$cl/projects/demo/project.md"
 psync && fail "C5 the backup sends a change outside the project's folder to main"
 [ "$(rmain)" = "$m" ] || fail "C5 the layer's main did not move"
 
+# C7 the layer's main refuses the backup though it did not move: the session's branch goes up, and the message says
+# the send failed, not that main moved
+printf '#!/bin/sh\nwhile read o n ref; do [ "$ref" != refs/heads/main ] || exit 1; done\n' > "$lr/hooks/pre-receive"
+chmod +x "$lr/hooks/pre-receive"
+cloud_session claude/c7; cloud_link; echo c7 > "$cl/projects/demo/docs/c7.md"; m="$(rmain)"
+psync || fail "C7 the backup fails: $(cat "$tmp/out")"
+[ "$(rmain)" = "$m" ] || fail "C7 the layer's main did not move"
+git --git-dir="$lr" rev-parse -q --verify claude/c7 >/dev/null || fail "C7 the session's layer branch went up"
+out_has 'moved since' && fail "C7 does not blame a move: $(cat "$tmp/out")"
+out_has 'could not send' || fail "C7 says the send failed: $(cat "$tmp/out")"
+rm -f "$lr/hooks/pre-receive"
+
 # C6 never during Away
 cloud_session claude/c6; cloud_link; mkdir -p "$cl/projects/demo/away"; printf 'on\n9999999999\n' > "$cl/projects/demo/away/.away-active"
 psync && fail "C6 the backup runs during Away"

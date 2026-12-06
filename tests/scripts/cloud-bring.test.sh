@@ -165,12 +165,12 @@ special_case link 'mkdir cfg && echo x > cfg/tasks.json && ln -s cfg .vscode'
 special_case exec 'mkdir tools && echo x > tools/run && chmod +x tools/run'
 b="claude/run-$(printf '%s' CLAUDE.md | tr -c 'a-z0-9' -)"
 run accept-runs "$b" && fail "K5 accept-runs without the tip the user saw"
-tip="$(git --git-dir="$r" rev-parse --short "$b")"
+tip="$(git --git-dir="$r" rev-parse "$b")"
 cloud_session "$b-later" r1-feat; (cd "$cs" && git fetch -q origin "$b" && git reset -q --hard FETCH_HEAD); cloud_commit "$cs" later.sh x; cloud_send "$cs" "$b"
 h="$(git rev-parse HEAD)"
 run accept-runs "$b" "$tip" && fail "K5 accept-runs takes a tip the user was not shown"
 [ "$(git rev-parse HEAD)" = "$h" ] || fail "K5 nothing merged when the branch moved"
-tip="$(git --git-dir="$r" rev-parse --short "$b")"
+tip="$(git --git-dir="$r" rev-parse "$b")"
 run accept-runs "$b" "$tip" || fail "K5 accept-runs merges: $(cat "$tmp/out")"
 [ -f CLAUDE.md ] && grep -qx x CLAUDE.md || fail "K5 accept-runs brought the branch"
 
