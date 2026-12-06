@@ -58,6 +58,10 @@ printf '%s\n' "$allow" | grep '\.claude/jacquard/' | grep -vxF \
   -e 'Bash(~/.claude/jacquard/scripts/structure-check.sh)' \
   -e 'Bash(~/.claude/jacquard/scripts/structure-check.sh *)' \
   -e 'Bash(~/.claude/jacquard/scripts/cloud.sh status)' \
+  -e 'Bash(~/.claude/jacquard/scripts/cloud.sh bring)' \
+  -e 'Bash(~/.claude/jacquard/scripts/cloud.sh bring *)' \
+  -e 'Bash(~/.claude/jacquard/scripts/cloud.sh setup)' \
+  -e 'Bash(~/.claude/jacquard/scripts/cloud.sh setup-script)' \
   -e 'Bash(~/.claude/jacquard/scripts/personal-sync.sh)' \
   -e "Bash(~/.claude/jacquard/scripts/personal-sync.sh *)" \
   -e 'Bash(~/.claude/jacquard/scripts/push-guard.sh install)' \
