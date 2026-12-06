@@ -7,7 +7,7 @@
 #      guard tells Claude's pushes from yours by them. Never in a cloud session (no guard there)
 #   2. away-guard.sh session-reset: a resumed, cleared or forked Away session starts in Present
 #   3. kit-version.sh project: one line when the project and the installed kit differ, only when a stretch of work
-#      starts (startup or resume, not /clear or compaction) and never in a cloud session
+#      starts (startup or resume, not /clear or compaction); in a cloud session it names the computer's steps
 here="$(cd "$(dirname "$0")" && pwd)"
 [ $# = 1 ] && [ -n "$1" ] || { echo "usage: session-start.sh <local folder>" >&2; exit 2; }
 local_dir="$1"
@@ -22,7 +22,7 @@ cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" = true ] && cloud=1
 printf '%s' "$input" | sh "$here/away-guard.sh" session-reset "$local_dir" >/dev/null
 
 case "$src" in startup|resume)
-  [ "$cloud" = 1 ] || ! find_local "$local_dir" ||
+  ! find_local "$local_dir" ||
     sh "$here/kit-version.sh" project "$local_path/index.md" 2>/dev/null ;;
 esac
 exit 0

@@ -1,32 +1,100 @@
-# Jacquard cloud bridge: the cloud session's .claude/settings.json, from the computer's permissions (one source: the
-# repo's settings.local.json) plus the kit's bootstrap and the Away guard. Called by cloud.sh prepare.
-# Usage: settings.py <settings.local.json> <settings.json to write> <local folder>
-import json, shlex, sys
+# Jacquard cloud sync: a cloud session's permissions. One source, the computer's settings.local.json; one floor, the
+# kit's permission template at the kit's version. The project's cloud-session.json carries only the project's own rules,
+# so a file rewritten in the cloud can add rules but never take the kit's away, and never sets a hook.
+# Usage:
+#   settings.py json <settings.local.json> <template> <owner/repo> <local folder> <kit version>
+#       prints the project's cloud-session.json (cloud.sh setup, on the computer)
+#   settings.py write <cloud-session.json> <settings.json> <project> <template>
+#       writes a cloud session's user settings (the environment's script, in the cloud). Refuses a file it cannot
+#       trust: exit 1, nothing written.
+import json, re, sys
 
-src, dst, local_folder = sys.argv[1], sys.argv[2], sys.argv[3]
-try:
-    perms = json.load(open(src)).get("permissions", {})
-except FileNotFoundError:
-    perms = {}
-local = ("~/repos", "/home/", "~/.cache")              # rules about this computer's own paths do not apply there
-# the framework is reached there both as ~/.claude/jacquard (a link) and as the kit folder itself
-mapped = lambda rules: [v for r in rules if not any(x in r for x in local)
-                        for v in dict.fromkeys([r, r.replace("~/.claude/jacquard/", "**/.cloud-kit/jacquard/")])]
-# the kit changes on the computer only (only Edit rules are consulted for writes); the kit branch never reaches main
-kit_files = ("~/.claude/jacquard/**", "**/.cloud-kit/jacquard/**", "**/.cloud-kit/personal/**", "**/.cloud-kit/bootstrap.sh",
-             "**/.cloud-kit/local-folder", "**/.claude/settings.json", "**/CLAUDE.local.md")
-no_main = [f"Bash(git push {p})" for b in ("main", "master") for p in (f"* {b}", f"* {b}:*", f"*:{b}", f"*refs/heads/{b}")] \
-          + ["Bash(git push *--all*)"]          # a bare `git push` from a local main stays instruction-only (CLAUDE.local.md)
-# protected pushes go from the computer, where the pre-push guard runs; the cloud has no hooks, so no protected path
-protected = "protected-push.sh"
-deny = mapped(perms.get("deny", [])) + [f"Edit({p})" for p in kit_files] + no_main + [f"Bash(*{protected}*)"]
-guard = lambda event: [{"hooks": [{"type": "command", "timeout": 10,
-    "command": '[ "$CLAUDE_CODE_REMOTE" = true ] || exit 0; sh "$HOME/.claude/jacquard/scripts/away-guard.sh" %s %s' % (event, shlex.quote(local_folder))}]}]
-json.dump({
-    "permissions": {"deny": list(dict.fromkeys(deny)), "ask": [r for r in mapped(perms.get("ask", [])) if protected not in r]},
-    "hooks": {
-        "SessionStart": [{"hooks": [{"type": "command", "timeout": 20, "command": 'sh "$CLAUDE_PROJECT_DIR/.cloud-kit/bootstrap.sh"'}]}],
-        "PermissionRequest": guard("permission"),
-        "Elicitation": guard("elicitation"),
-    },
-}, open(dst, "w"), indent=2, ensure_ascii=False)
+PROJECT = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
+LOCAL = re.compile(r"[A-Za-z0-9._-]+\Z")
+TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer", ".config", ".cache"}  # common.sh › local_ok
+REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
+KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
+RULE = re.compile(r"[A-Za-z]+(\([^\n\r]*\))?\Z")                         # Tool or Tool(…), one line
+HERE = ("~/repos", "/home/", "/Users/", "~/.cache", "~/.config", "~/.ssh")  # this computer's own paths
+NOT_A_COMMAND = re.compile(r"://|domain:|[A-Za-z0-9_-]{32,}")             # a URL, a domain, a token-like run
+PROTECTED = "protected-push.sh"   # a protected push goes from the computer, where the push guard runs
+# what a cloud session never edits: the kit, its own settings and instructions, the file that set them
+FIXED_DENY = ["Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)", "Edit(~/.claude/skills/**)",
+              "Edit(~/.claude/agents/**)", "Edit(**/cloud-session.json)", f"Bash(*{PROTECTED}*)"]
+
+
+def refuse(why):
+    print(f"settings.py: {why}: nothing written", file=sys.stderr)
+    sys.exit(1)
+
+
+def local_ok(name):
+    return bool(LOCAL.match(name)) and name not in (".", "..") and name.lower() not in TOOL_DIRS
+
+
+def floor(template, local, project):
+    """The template's permissions, env and hooks, filled in for this project; placeholder entries left out."""
+    text = open(template).read().replace("{{LOCAL_FOLDER}}", local).replace("{{PROJECT_SLUG}}", project) \
+        .replace("{{PERSONAL_PROJECT_FOLDER}}", f"~/repos/jacquard-personal/projects/{project}")
+    t = json.loads(text)
+    perms = t.get("permissions", {})
+    for k in ("allow", "ask", "deny", "additionalDirectories"):
+        perms[k] = [r for r in perms.get(k, []) if "{{" not in r]
+    return t
+
+
+def own_rules(rules, kit_rules):
+    """The project's own command rules: not the kit's, nothing about this computer's paths, no URL, domain or token."""
+    return [r for r in dict.fromkeys(rules) if isinstance(r, str) and RULE.match(r) and r not in kit_rules
+            and not any(h in r for h in HERE) and not NOT_A_COMMAND.search(r)]
+
+
+def to_json(src, template, repo, local, kit):
+    if not REPO.match(repo) or not local_ok(local) or not KIT.match(kit):
+        refuse("unusual repo, local folder or kit version")
+    try:
+        perms = json.load(open(src)).get("permissions", {})
+    except FileNotFoundError:
+        perms = {}
+    kit_perms = floor(template, local, "project")["permissions"]
+    print(json.dumps({"repo": repo, "local": local, "kit": kit,
+                      "permissions": {k: own_rules(perms.get(k, []), kit_perms[k]) for k in ("deny", "ask")}},
+                     indent=2, ensure_ascii=False))
+
+
+def write(src, dst, project, template):
+    try:
+        d = json.load(open(src))
+    except (OSError, ValueError):
+        refuse("cloud-session.json cannot be read")
+    if not isinstance(d, dict) or not PROJECT.match(project):
+        refuse("unusual cloud-session.json or project name")
+    repo, local, kit, perms = d.get("repo"), d.get("local"), d.get("kit"), d.get("permissions")
+    if not (isinstance(repo, str) and REPO.match(repo)) or not (isinstance(local, str) and local_ok(local)) \
+            or not (isinstance(kit, str) and KIT.match(kit)) or not isinstance(perms, dict):
+        refuse("unusual repo, local folder, kit version or permissions")
+    for k in ("deny", "ask"):
+        rules = perms.get(k, [])
+        if not isinstance(rules, list) or not all(isinstance(r, str) and RULE.match(r) for r in rules):
+            refuse(f"the {k} rules are not a list of rules")
+    t = floor(template, local, project)
+    p = t["permissions"]
+    ask = p["ask"] + perms.get("ask", [])
+    p["deny"] = list(dict.fromkeys(p["deny"] + FIXED_DENY + [r for r in ask if PROTECTED in r] + perms.get("deny", [])))
+    p["ask"] = list(dict.fromkeys(r for r in ask if PROTECTED not in r))
+    t.setdefault("env", {})["JACQUARD_LOCAL_DIR"] = local   # common.sh › local_folder: no CLAUDE.local.md there
+    t["hooks"]["SessionStart"] = [{"hooks": [{"type": "command", "timeout": 20,
+        "command": f"sh \"$HOME/.claude/jacquard/scripts/cloud/bootstrap.sh\" '{local}' '{project}'"}]}]
+    with open(dst, "w") as f:
+        json.dump(t, f, indent=2, ensure_ascii=False)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if len(a) == 6 and a[0] == "json":
+        to_json(*a[1:])
+    elif len(a) == 5 and a[0] == "write":
+        write(*a[1:])
+    else:
+        print(__doc__ or "usage: settings.py json … | write …", file=sys.stderr)
+        sys.exit(2)

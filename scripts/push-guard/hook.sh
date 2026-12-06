@@ -1,7 +1,7 @@
 #!/bin/sh
 # Jacquard push guard: what the pre-push stub runs when Claude pushes. git passes the remote name and URL, and one line
 # per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. The stub sets JQ_MAIN, JQ_FREE (the free
-# branches: names and <prefix>/* patterns), JQ_URLS (<remote>=<sum of its URL> for the project's remotes), JQ_SUM
+# branches: names and <prefix>/* patterns), JQ_CLOUD (the cloud remote's name, or empty), JQ_URLS (<remote>=<sum of its URL> for the project's remotes), JQ_SUM
 # (the sum tool), JQ_LOCAL (the local folder) and JQ_SH_EXE (the real /bin/sh), and has checked this file's sum.
 # Goes through: free branches and the kit's work branches, fast-forward only, to one of the project's remotes at the URL
 # pinned for it (any other remote or URL: every ref there is protected). Everything else (the main branch, any
@@ -19,10 +19,12 @@ away_active "$JQ_LOCAL" && refuse "Away is on: Away never pushes."
 known=0
 case " $JQ_URLS " in *" $remote=$(str_sum "$2" $JQ_SUM) "*) known=1 ;; esac
 
-# free <branch>: pushed without asking. Never main, master or the main branch, whatever the case.
+# free <branch>: pushed without asking. Never main, master or the main branch, whatever the case; a cloud session's
+# claude/… only to the cloud remote (JQ_CLOUD, empty when the project does not sync with the cloud).
 free() {
   case "$(lower "$1")" in main|master|"$(lower "$JQ_MAIN")") return 1 ;; esac
   for f in $JQ_FREE; do entry_matches "$1" "$f" && return 0; done
+  case "$(lower "$1")" in claude/*) [ -n "${JQ_CLOUD:-}" ] && [ "$remote" = "$JQ_CLOUD" ] || return 1 ;; esac
   work_branch "$1"
 }
 

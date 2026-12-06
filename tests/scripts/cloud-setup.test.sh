@@ -90,6 +90,7 @@ bad_json() {  # <case> <python edit of d>
   env_run "$tmp/env.sh" || fail "$1 the script exits 0"
   [ -e "$rh/.claude/settings.json" ] && fail "$1 nothing installed ($2)"
 }
+(cd "$kr" && git tag v9.9.8)   # an older kit that exists: only the minimum keeps it out
 bad_json U6a 'd["kit"]="9.9.8"'
 bad_json U6b 'd["local"]=".claude"'
 bad_json U6c 'd["local"]="../x"'

@@ -118,6 +118,18 @@ sc install; commit_on claude/r1-x
 agent git push -q spare claude/r1-x 2>/dev/null || fail "R2 the cloud remote takes a cloud session's branch"
 agent git push -q personal claude/r1-x 2>/dev/null && fail "R2 a cloud session's branch goes without asking only to the cloud remote"
 
+# R3 · With no cloud remote, claude/… asks everywhere; origin named the cloud remote in project.md widens, then takes
+# it; cloud/… is no work branch
+new_project r3; sc install
+for b in cloud/r1-x claude/r1-x; do
+  commit_on "$b"; agent git push -q origin "$b" 2>/dev/null && fail "R3 $b to origin, with no cloud remote, must be refused"
+done
+printf -- '- **Cloud remote** (only with `cloud_sync: on`): `origin`\n' >> .jacquard/project.md
+agent "$script" install >/dev/null 2>&1 && fail "R3 Claude's install must ask (--widen) when origin becomes the cloud remote"
+sc install
+agent git push -q origin claude/r1-x 2>/dev/null || fail "R3 claude/r1-x to the cloud remote goes"
+agent git push -q origin cloud/r1-x 2>/dev/null && fail "R3 cloud/r1-x is no longer a work branch"
+
 # O3 · An own remote is a remote this repo has, named plainly, and never origin
 i=0
 for x in '`nosuch`' '`origin`' '`-p`' '`p/x`' '`p:x`'; do

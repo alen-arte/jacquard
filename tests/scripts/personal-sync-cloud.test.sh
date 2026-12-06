@@ -22,8 +22,10 @@ out_has 'projects/other/index.md' || fail "C2 the other project's change is name
 
 # C3 cloud-session.json is the computer's: a change to it stops the backup, nothing goes up
 echo '{}' > "$cl/projects/demo/cloud-session.json"; echo z >> "$cl/projects/demo/project.md"; m="$(rmain)"
+h="$(cd "$cl" && git rev-parse HEAD)"
 psync && fail "C3 the backup takes a change to cloud-session.json"
 [ "$(rmain)" = "$m" ] || fail "C3 nothing went up"
+[ "$(cd "$cl" && git rev-parse HEAD)" = "$h" ] || fail "C3 nothing was committed in the layer either"
 out_has 'cloud-session.json' || fail "C3 says why: $(cat "$tmp/out")"
 rm -f "$cl/projects/demo/cloud-session.json"; psync || fail "C3 then the backup goes on: $(cat "$tmp/out")"
 

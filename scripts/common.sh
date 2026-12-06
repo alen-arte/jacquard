@@ -20,8 +20,15 @@ local_folder() {
     local_dir="$(tr -d '\r' < CLAUDE.local.md | sed -n 's#^@\([^~/][^ ]*\)/index\.md$#\1#p')"
     [ "$(printf '%s\n' "$local_dir" | grep -c .)" -le 1 ] || die "CLAUDE.local.md imports more than one local index.md: keep one"
   fi
+  # a cloud session has no CLAUDE.local.md: its settings name the folder (cloud/settings.py)
+  [ -f CLAUDE.local.md ] || [ "${CLAUDE_CODE_REMOTE:-}" != true ] || local_dir="${JACQUARD_LOCAL_DIR:-}"
   local_dir="${local_dir:-.jacquard}"
-  case "$local_dir" in .|..|*[!A-Za-z0-9._-]*) die "unusual local folder name in CLAUDE.local.md ($(printf '%s\n' "$local_dir" | plain)): letters, digits, '.', '_' and '-' only" ;; esac
+  local_ok "$local_dir" || die "unusual local folder name ($(printf '%s\n' "$local_dir" | plain)): letters, digits, '.', '_' and '-' only, never a tool's own folder"
+}
+# local_ok <name>: a local folder name: plain characters, and never a folder git or a tool reads on its own
+local_ok() {
+  case "$1" in ""|.|..|*[!A-Za-z0-9._-]*) return 1 ;; esac
+  case "$(lower "$1")" in .git|.github|.claude|.husky|.vscode|.devcontainer|.config|.cache) return 1 ;; esac
 }
 
 # The local folder $1 as a full path, in local_path (an absolute $1 as is): under CLAUDE_PROJECT_DIR, which hooks get;
@@ -73,12 +80,22 @@ lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
 # entry_matches <branch> <entry>: an entry of project.md › Git's branch lines covers the branch: a name, the same; a
 # pattern <prefix>/*, any branch under the prefix, at any depth (compared literally, never globbed)
 entry_matches() { case "$2" in */\*) case "$1" in "${2%\*}"?*) return 0 ;; esac; return 1 ;; esac; [ "$1" = "$2" ]; }
-# work_branch <branch>: one of the kit's work branch forms (core/git.md › Branches), which Claude pushes without asking
-work_branch() { printf '%s\n' "$1" | grep -Eqx '(away|cloud)/[A-Za-z0-9._/-]+|(r|rf|p)[0-9]+(-[A-Za-z0-9._-]+)?'; }
+# work_branch <branch>: one of the kit's work branch forms (core/git.md › Branches), which Claude pushes without asking;
+# a cloud session's claude/… only toward the cloud remote (push-guard/hook.sh)
+work_branch() { printf '%s\n' "$1" | grep -Eqx '(away|claude)/[A-Za-z0-9._/-]+|(r|rf|p)[0-9]+(-[A-Za-z0-9._-]+)?'; }
 # str_sum <text> <sum tool…>: the text's sum, without the file name the tool adds
 str_sum() { _s="$1"; shift; printf '%s' "$_s" | "$@" | cut -d' ' -f1; }
 # cloud_remote: the cloud remote the user set in this repo's own git config (core/git.md › Cloud sync); empty if none
 cloud_remote() { git config --local --get jacquard.cloudRemote; }
+
+# half_done: run inside a repo. Prints the git operation left half done there (a merge, a rebase, a lock), or fails.
+half_done() {
+  _gd="$(git rev-parse --absolute-git-dir)" || { echo "not a repo"; return 0; }
+  for _f in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply index.lock; do
+    [ ! -e "$_gd/$_f" ] || { echo "$_f"; return 0; }
+  done
+  return 1
+}
 
 # An Away block is running in the project whose local folder is $1: its marker exists and has not expired (the
 # second line, epoch seconds, as away-guard.sh writes it; anything but a past number keeps it on, fail safe).
@@ -89,14 +106,19 @@ away_active() {
   [ "$(date +%s)" -le "$_exp" ]
 }
 
+# github_slug <url>: owner/repo of a plain GitHub address (https or ssh), or nothing
+github_slug() {
+  _s="$(printf '%s\n' "$1" | sed -nE 's#^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$#\2#p')"
+  printf '%s' "${_s%.git}"
+}
+
 # The one push URL of $remote must be a plain GitHub address of a private repo with no other collaborators.
 # Fail closed. Sets slug (owner/repo).
 private_remote() {
   command -v gh >/dev/null || die "gh is missing: cannot check $remote is private, nothing pushed"
   urls="$(git remote get-url --push --all "$remote")"
   [ "$(printf '%s\n' "$urls" | grep -c .)" = 1 ] || die "$remote pushes to several URLs: this goes to one private repo only, nothing pushed"
-  slug="$(printf '%s\n' "$urls" | sed -nE 's#^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$#\2#p')"
-  slug="${slug%.git}"
+  slug="$(github_slug "$urls")"
   [ -n "$slug" ] || die "$remote pushes to $(printf '%s\n' "$urls" | sed -E 's#//[^/@]*@#//#' | plain), which is not a plain GitHub address: cannot check it is private, nothing pushed"
   [ "$(gh repo view "$slug" --json visibility -q .visibility 2>/dev/null)" = PRIVATE ] \
     || die "$slug is not private (or could not be checked): nothing pushed"

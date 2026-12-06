@@ -39,18 +39,6 @@ for v in CLAUDE_CODE_ENTRYPOINT JACQUARD_AGENT; do
   env "$v=x" git push -q origin dev:production 2>/dev/null && fail "G3 $v alone also marks Claude"
 done
 
-# G5 · A cloud session's branch (claude/…) goes without asking only to the cloud remote; cloud/… is no work branch
-git switch -q dev
-for b in cloud/r1-x claude/r1-x; do
-  commit_on "$b"; agent git push -q origin "$b" 2>/dev/null && fail "G5 $b to origin, with no cloud remote, must be refused"
-done
-printf -- '- **Cloud remote** (only with `cloud_sync: on`): `origin`\n' >> .jacquard/project.md
-agent "$script" install >/dev/null 2>&1 && fail "G5 Claude's install must ask (--widen) when origin becomes the cloud remote"
-sc install
-agent git push -q origin claude/r1-x 2>/dev/null || fail "G5 claude/r1-x to the cloud remote goes"
-commit_on cloud/r1-x; agent git push -q origin cloud/r1-x 2>/dev/null && fail "G5 cloud/r1-x is no longer a work branch"
-pm_edit '/Cloud remote/d'; sc install
-
 # G4 · Free branches move fast-forward only
 git switch -q dev; git reset -q --hard HEAD~1; echo other > other.txt; git add other.txt; git commit -qm diverge
 agent git push -q origin +dev 2>/dev/null && fail "G4 a forced push of a free branch must be refused"

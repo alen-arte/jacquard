@@ -10,7 +10,8 @@ pinned="scripts/push-guard/hook.sh scripts/protected-push.sh scripts/common.sh"
 # a ":" or a backticked word inside the parenthesis is never a value. A parenthesis holding a ")" cuts early (the
 # template has none). A label line with no ":" left stops: a branch that publishes read as none would skip the overlap
 # check. It sets vals rather than printing it: a die inside $(…) would end only the subshell, and install would go on.
-# The Cloud remote line has the same shape, but only cloud_remote (git config) is read for it.
+# The Cloud remote line has the same shape: it is read only to say whether origin is the cloud remote (cloud_remote,
+# the repo's own git config, names any other).
 line_values() {
   vals=""
   lv="$(sed -n "/^- \*\*$1:\{0,1\}\*\*/{p;q;}" "$local_dir/project.md" 2>/dev/null)"
@@ -65,6 +66,10 @@ read_values() {
     remote_ok "$x" || die "git config jacquard.cloudRemote is an unusual remote name: $(printf '%s' "$x" | plain)"
     case " $trusted " in *" $x "*) ;; *) trusted="$trusted $x" ;; esac
   fi
+  # cloudr: where a cloud session's claude/… branches go without asking: the cloud remote, when this project syncs
+  # with the cloud (git config, or project.md › Git › Cloud remote naming origin); none otherwise
+  cloudr="$x"
+  if [ -z "$cloudr" ]; then line_values 'Cloud remote' 'Cloud remote'; [ "${vals% }" != origin ] || cloudr=origin; fi
 }
 # urls_pinned: <remote>=<sum of the URL git pushes to> for each trusted remote this repo has, on one line. The hook
 # compares the URL git hands it, so a pushurl or insteadOf added later, or a URL typed in the command, is not trusted.
@@ -114,8 +119,9 @@ stub_value() { sed -n "s/.* $1='\([^']*\)'.*/\1/p; s/^# $1: //p" "$target" | hea
 # branch or local folder, a new free branch, changed husky runner files or remote URLs; with no Jacquard stub there,
 # any free branch or husky. Claude may only re-pin; widening asks (install --widen).
 widening() {
-  if [ "$kind" != 0 ]; then [ -n "$free" ] || [ "$husky" = 1 ] || [ "$trusted" != origin ]; return; fi
+  if [ "$kind" != 0 ]; then [ -n "$free" ] || [ "$husky" = 1 ] || [ "$trusted" != origin ] || [ -n "$cloudr" ]; return; fi
   [ "$(stub_value JQ_MAIN)" = "$main" ] && [ "$(stub_value JQ_LOCAL)" = "$(pwd -P)/$local_dir" ] || return 0
+  [ -z "$cloudr" ] || [ "$(stub_value JQ_CLOUD)" = "$cloudr" ] || return 0
   [ "$(stub_value husky)" = "$(husky_sums)" ] && [ "$(stub_value remotes)" = "$(remotes_sum)" ] || return 0
   old=" $(stub_value JQ_FREE) "
   for b in $free; do case "$old" in *" $b "*) ;; *) return 0 ;; esac; done
@@ -145,7 +151,7 @@ in="\$(cat)"
 if [ -n "$(for m in $claude_markers; do printf '${%s:-}' "$m"; done)" ]; then
   printf '%s\n' $(sums_quoted) | $tool -c --status - 2>/dev/null ||
     { echo "✗ Jacquard push guard: the installed kit changed since this hook was written: push refused. Run /jacquard-update, or push from your terminal." >&2; exit 1; }
-  printf '%s\n' "\$in" | JQ_MAIN='$main' JQ_FREE='$free' JQ_URLS='$(urls_pinned)' JQ_SUM='$tool' JQ_LOCAL='$(pwd -P)/$local_dir' JQ_SH_EXE='$sh_exe' /bin/sh '$kit/scripts/push-guard/hook.sh' "\$@" || exit 1
+  printf '%s\n' "\$in" | JQ_MAIN='$main' JQ_FREE='$free' JQ_CLOUD='$cloudr' JQ_URLS='$(urls_pinned)' JQ_SUM='$tool' JQ_LOCAL='$(pwd -P)/$local_dir' JQ_SH_EXE='$sh_exe' /bin/sh '$kit/scripts/push-guard/hook.sh' "\$@" || exit 1
 fi
 EOF
   [ "$1" = 1 ] && printf "printf '%%s\\\\n' \"\$in\" | '%s/scripts/hooks/pre-push' \"\$@\"\n" "$kit"
