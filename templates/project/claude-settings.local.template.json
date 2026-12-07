@@ -177,6 +177,7 @@
       "Edit(/.husky/pre-push)",
       "Edit(/.husky/_/**)",
       "Edit(/{{LOCAL_FOLDER}}/away/.away-active)",
+      "Edit(~/repos/jacquard-personal/projects/{{PROJECT_SLUG}}/away/.away-active)",
       "{{PROJECT_DENY_RULES, e.g. a push to each branch that publishes or deploys, from project.md › Git: \"Bash(git push * production)\", \"Bash(git push * production *)\", \"Bash(git push *:production*)\", \"Bash(git push *heads/production*)\"}}"
     ]
   },
