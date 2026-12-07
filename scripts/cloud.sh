@@ -16,7 +16,7 @@
 #   cloud.sh accept-runs <branch> <tip> the same, once the user said yes to those files, only with that whole commit id
 #                                       and while the branch is still at it (no permission rule allows it: it always asks)
 # Every bring refuses (exit 1, never accepted) what would write over, or start following, a file git does not follow
-# here (an ignored or new file, the local folder's link).
+# here (an ignored or new file, the local folder's link), and what it cannot check. Every check is on what will land.
 #   cloud.sh setup                      writes this project's cloud-session.json in the layer: what its cloud sessions get
 #   cloud.sh setup-script [<p>]         prints the cloud environment's setup script; with <p>, that project's
 #                                       cloud-session.json inside (one environment per project)
