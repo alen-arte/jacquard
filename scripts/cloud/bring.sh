@@ -1,9 +1,10 @@
 # Jacquard cloud sync, sourced by cloud.sh: the cloud's work comes here by merging, never by copying commits. Code by
 # merging its branch; the layer's documents by moving the layer's main forward. Each check runs on the commit id that
-# is then merged, never on a branch name a fetch could move in between. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, layer_others),
-# inbound.sh (code_runs, unignores, no_overwrite) and find.sh (is_main).
-# How git runs here: the project's hooks off (a hook the cloud added never runs on the way in); no directory-rename
-# guess (a merge then writes only the paths no_overwrite checked); no submodule cloned from a .gitmodules that came.
+# is then merged, never on a branch name a fetch could move in between, and on what will land, never on what the
+# branch alone changed. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, layer_others),
+# inbound.sh (landing, code_runs, no_overwrite), ignored.sh (unignores, no_unchecked) and find.sh (is_main).
+# How git runs here (and works a merge out, in landing): the project's hooks off (a hook the cloud added never runs on
+# the way in); no directory-rename guess; no submodule cloned from a .gitmodules that came.
 safe_git="-c core.hooksPath=/dev/null -c merge.directoryRenames=false -c submodule.recurse=false"
 
 # bring_code <branch> [<tip>]: the cloud remote's branch, merged into this one; on the main branch, a local branch
@@ -25,10 +26,12 @@ bring_code() {
     [ "${#accepted}" = "${#tip}" ] || die "accept-runs takes the whole commit id cloud.sh bring printed, not part of it: nothing done"
     [ "$accepted" = "$tip" ] || die "$b moved since the user saw it (now at $tip): run cloud.sh bring $b again and show the user what it names. Nothing done"
   fi
-  base="$(git merge-base HEAD "$ref")" || die "$b shares no history with $cur: nothing done"
-  # a merge writes only what the branch changed; a new branch on main writes all of it
-  if is_main "$cur"; then no_overwrite "$ref" "$b" || die "nothing done"; else no_overwrite "$ref" "$b" "$base" || die "nothing done"; fi
-  runs="$(code_runs "$base" "$ref")"; unign="$(unignores "$base" "$ref")"
+  git merge-base HEAD "$ref" >/dev/null || die "$b shares no history with $cur: nothing done"
+  # every check on what will land: on main, a new branch at the tip (all of it); else the merge's result
+  if is_main "$cur"; then land="$(git rev-parse "$ref^{tree}")"; via=""; else land="$(landing "$ref")"; via="$ref"; fi
+  no_overwrite "$land" "$b" || die "nothing done"
+  runs="$(code_runs HEAD "$land")"; unign="$(unignores "$land" ${via:+"$via"})"
+  no_unchecked "$b" || die "nothing done"
   [ -z "$runs" ] || echo "⚠ $b brings files that run code or give instructions on this computer: $runs. Say it plainly: this lets code written in the cloud run on your computer, and any of its code runs anyway when the project's checks run."
   [ -z "$unign" ] || echo "⚠ $b changes a .gitignore so files this computer keeps out of git would show as new, and the next git add would commit them: $unign"
   if [ -n "$runs$unign" ] && [ -z "$accepted" ]; then
@@ -74,7 +77,9 @@ layer_dirty() { git status --porcelain --untracked-files=no | cut -c4- | plain |
 layer_forward() {
   _base="$(git merge-base main "$1")" || die "the layer's main shares no history with its remote's: nothing done"
   say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
-  no_overwrite "$1" "the layer's main from the cloud" || die "nothing done"
+  # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
+  no_overwrite "$(git rev-parse "$1^{tree}")" "the layer's main from the cloud" || die "nothing done"
+  no_unchecked "the layer's main from the cloud" || die "nothing done"
   _n="$(git rev-list --count "main..$1")"
   _others="$(layer_others "$_base" "$1")"
   _others="$( [ "$_others" = 0 ] || echo ", with $_others file(s) of other projects")"
@@ -123,8 +128,11 @@ bring_layer_branch() (
   esac
   [ "$(git rev-list --count "main..$ref")" != 0 ] || { echo "✓ the layer's main already has $b"; exit 0; }
   base="$(git merge-base main "$ref")" || die "$b shares no history with the layer's main: $nd"
-  say_incoming "$base" "$ref" "$name" || die "$b changes more than $name's plain documents (above): $nd"
-  no_overwrite "$ref" "$b" "$base" || die "$nd"
+  land="$(landing "$ref")"
+  # and on what the merge changes here, which a crossed history can make more than base..tip
+  { say_incoming "$base" "$ref" "$name" && confined main "$land" "$name"; } || die "$b changes more than $name's plain documents (above): $nd"
+  no_overwrite "$land" "$b" || die "$nd"
+  no_unchecked "$b" || die "$nd"
   git $safe_git merge -q --ff-only "$ref" >/dev/null 2>&1 && { echo "✓ the layer's main came forward to $b; personal-sync.sh backs it up"; exit 0; }
   git $safe_git merge -q --no-edit "$ref" >/dev/null 2>&1 || { git merge --abort 2>/dev/null; die "$b and the layer's main changed the same lines (in $(both_changed "$base" main "$ref")): $nd. In the personal layer, from your terminal: git merge $ref (what was checked above), resolve each file, git add it, git commit; then personal-sync.sh"; }
   echo "✓ $b merged into the layer's main; personal-sync.sh backs it up"

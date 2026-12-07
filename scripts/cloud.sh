@@ -39,7 +39,7 @@ layer_project
 ! away_active "$proj" || die "an Away block is running in this project: cloud sync waits for Present"
 tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT
 tmp_old="$tmpd/old"; tmp_new="$tmpd/new"
-. "$parts/rule.sh"; . "$parts/setup.sh"; . "$parts/find.sh"; . "$parts/inbound.sh"; . "$parts/bring.sh"
+. "$parts/rule.sh"; . "$parts/setup.sh"; . "$parts/find.sh"; . "$parts/ignored.sh"; . "$parts/inbound.sh"; . "$parts/bring.sh"
 
 cmd="${1:-}"; [ $# = 0 ] || shift
 case "$cmd" in
