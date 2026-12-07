@@ -76,6 +76,9 @@ layer_dirty() { git status --porcelain --untracked-files=no | cut -c4- | plain |
 # top. Says how many files of other projects came too.
 layer_forward() {
   _base="$(git merge-base main "$1")" || die "the layer's main shares no history with its remote's: nothing done"
+  # the check reads one base; a crossed history has more, and the rebase could bring what that base hides
+  [ "$(git merge-base --all main "$1" | grep -c .)" = 1 ] ||
+    die "the layer's main and its remote's have a crossed history (several merge bases): nothing done. In the personal layer, from your terminal: git log -p main..$1, then only if the user wants it: git rebase $1, then personal-sync.sh"
   say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
   no_overwrite "$(git rev-parse "$1^{tree}")" "the layer's main from the cloud" || die "nothing done"

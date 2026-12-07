@@ -1,18 +1,22 @@
 # Jacquard cloud sync, sourced by cloud.sh: the checks on what a cloud branch would write into a repo here, run before
 # bring.sh lets git write anything, all on what will land (landing). code_runs (and ignored.sh's unignores) name what
 # the user may say yes to; no_overwrite refuses what would replace, delete or start following something git does not
-# follow here (never accepted). Needs common.sh (plain, capped, lower), ignored.sh (sim_now, ignored_in, unquoted),
-# bring.sh's safe_git and cloud.sh's tmpd.
+# follow here (never accepted). Needs common.sh (plain, capped, lower), ignored.sh (sim_now, ignored_in, unquoted,
+# spec), bring.sh's safe_git and cloud.sh's tmpd.
 
 # landing <tip>: the tree this repo's files will hold once tip comes in by a merge: tip's own when HEAD is part of it;
 # else the merge's, worked out by git without touching anything here, with the settings the merge then uses (a crossed
 # history included). A git older than 2.38 cannot work it out: tip's own tree, which holds everything a merge could
-# bring here and more, so a check can stop more, never less. On the main branch bring makes a new branch at tip: the
-# caller takes tip's own tree there.
+# bring here and more, so the file checks stop more, never less; $tmpd/landing-guessed says so to the .gitignore check
+# (ignored.sh), which needs the merge's own. On the main branch bring makes a new branch at tip: the caller takes
+# tip's own tree there.
 landing() {
+  rm -f "$tmpd/landing-guessed"; : > "$tmpd/conflicted"
   if git merge-base --is-ancestor HEAD "$1"; then git rev-parse "$1^{tree}"; return 0; fi
-  _t="$(git $safe_git merge-tree --write-tree HEAD "$1" 2>/dev/null | sed -n 1p)" || true   # line 1, conflicts or not
-  [ "$(git cat-file -t "$_t" 2>/dev/null)" = tree ] || _t="$(git rev-parse "$1^{tree}")"
+  # line 1: the tree, conflicts or not; then the files left in conflict ($tmpd/conflicted), up to a blank line
+  git $safe_git -c core.quotePath=false merge-tree --write-tree --name-only HEAD "$1" > "$tmpd/mt" 2>/dev/null || true
+  _t="$(sed -n 1p "$tmpd/mt")"; sed -n '2,/^$/p' "$tmpd/mt" | sed '/^$/d' | sort -u > "$tmpd/conflicted"
+  if [ "$(git cat-file -t "$_t" 2>/dev/null)" != tree ]; then _t="$(git rev-parse "$1^{tree}")"; : > "$tmpd/landing-guessed"; fi
   printf '%s\n' "$_t"
 }
 
@@ -27,8 +31,8 @@ hooks_dir() {
 }
 
 # code_runs <from> <to>: the changes from one tree or commit to the other that run code or give Claude instructions
-# here, on their own: at the next session start, commit, check, package-manager command, cd into the folder (direnv, mise, nix), or
-# opening of the folder in an editor. Also any script, anything made executable (at any level: that is what still
+# here, on their own: at the next session start, commit, check, package-manager command, cd into the folder (direnv,
+# mise, nix), or opening of the folder in an editor. Also any script, anything made executable (at any level: that is what still
 # catches a hook moved into some other folder), any link or nested repository, and any name git has to quote (it could
 # hide one of the others). hooks/ folders count only at the top, plus the one git runs hooks from. One line, plain;
 # nothing when none. Matched in lower case, for case-insensitive disks.
@@ -47,8 +51,6 @@ code_runs() {
   ' | plain | sort -u | tr '\n' ' '
 }
 
-# spec <path>: the path as a pathspec taken as is, any case when this repo ignores case (_ic, read by the caller)
-spec() { if [ "${_ic:-}" = true ]; then printf ':(literal,icase)%s' "$1"; else printf ':(literal)%s' "$1"; fi; }
 # tracked <path>: git follows that path here (a file, a link, or a folder holding followed files)
 tracked() { git ls-files --error-unmatch -- "$(spec "$1")" >/dev/null 2>&1; }
 # unfollowed <path>: something at that path, or under it, that git does not follow: new or ignored
@@ -75,7 +77,6 @@ in_the_way() {
 # once followed, local content would be committed). A name git quotes for a " or a \ is read back; one it quotes for a
 # control character, or one git cannot check (beyond a link), cannot be checked: it counts. One "<cause>: <path>" per line.
 overwrites() {
-  sim_now   # also reads core.ignorecase, for spec
   git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A HEAD "$1" > "$tmpd/cand"
   : > "$tmpd/rest"
   {
@@ -89,8 +90,10 @@ overwrites() {
 }
 
 # no_overwrite <landing tree> <what comes>: 0 when it writes over nothing git does not follow here (overwrites);
-# else names each file with its cause and the step that serves it, and returns 1: the caller says what was done
+# else names each file with its cause and the step that serves it, and returns 1: the caller says what was done.
+# Builds sim_now first, in the caller's shell (it sets _ic), for this check and the ones after it.
 no_overwrite() {
+  sim_now
   _o="$(overwrites "$1")"
   [ -n "$_o" ] || return 0
   {
