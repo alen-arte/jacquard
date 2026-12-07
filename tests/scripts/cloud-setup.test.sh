@@ -79,12 +79,17 @@ s="$rh/.claude/settings.json"
 grep -q 'npx supabase db reset' "$s" || fail "U4 the project's own deny rule is in the settings"
 grep -q '"Bash(git clean\*)"' "$s" || fail "U4 the kit's deny rules are in the settings"
 grep -q 'cloud-session.json' "$s" || fail "U4 cloud-session.json cannot be edited there"
-grep -q "bootstrap.sh" "$s" && grep -q "'notes' 'demo'" "$s" || fail "U4 the session start runs the bootstrap with the local folder and project"
+grep -q "bootstrap.sh" "$s" && grep -q "'notes' 'demo' '$uh/demo'" "$s" || fail "U4 the session start runs the bootstrap with the local folder, the project and the project's folder"
+# the deny rules a computer writes as /path name the session's folder in the cloud: these cover the repo wherever it is
+for r in 'Edit(**/.git/**)' 'Edit(**/.husky/pre-push)' 'Edit(**/.husky/_/**)' 'Edit(**/away/.away-active)'; do
+  [ "$(jget "$s" '["permissions"]["deny"]' | grep -cF "\"$r\"")" = 1 ] || fail "U4 $r is denied in the cloud"
+done
 grep -q 'bash-guard.sh' "$s" && grep -q 'away-guard.sh' "$s" || fail "U4 the kit's guards are hooks there"
 grep -q 'protected-push.sh' "$s" && [ "$(jget "$s" '["permissions"]["ask"]' | grep -c protected-push)" = 0 ] || fail "U4 a protected push is denied there, not asked"
 c="$rh/.claude/CLAUDE.md"
 grep -qx '@~/.claude/jacquard/core/standards.md' "$c" && grep -qx '@~/repos/jacquard-personal/preferences.md' "$c" \
   && grep -qx '@~/repos/jacquard-personal/projects/demo/index.md' "$c" || fail "U4 the instructions import the kit, the preferences and the project's index: $(cat "$c")"
+grep -qF "\`$uh/demo\`" "$c" || fail "U4 the instructions name the project's folder, where git and the kit's scripts run: $(cat "$c")"
 [ -s "$rh/jacquard-setup.txt" ] || fail "U4 the script writes its log"
 
 # U5 no project found, or two: it says so in its log, installs nothing, exits 0
@@ -121,24 +126,68 @@ cloud_box u7; rm -rf "$uh/jacquard-personal"; env_run "$tmp/env-demo.sh" || fail
 grep -q 'npx supabase db reset' "$rh/.claude/settings.json" 2>/dev/null || fail "U7 the settings come from the file inside"
 run setup-script nope && fail "U7 setup-script takes a project with no cloud-session.json"
 
-# U8 the cloud's session start: links the local folder into the layer, keeps it out of git, then the kit's jobs;
-# outside the cloud it does nothing
+# U8 the cloud's session start: links the local folder into the layer, inside the project's repo (kept out of git) and,
+# when the session works in the folder that holds the attached repos, there too; then the kit's jobs. Outside the
+# cloud it does nothing
 cloud_box u8; env_run "$tmp/env.sh"
-bs="$rh/.claude/jacquard/scripts/cloud/bootstrap.sh"
-echo '{"source":"startup"}' | HOME="$rh" CLAUDE_PROJECT_DIR="$uh/demo" sh "$bs" notes demo >/dev/null 2>&1
-[ -e "$uh/demo/notes" ] && fail "U8 nothing outside the cloud"
-echo '{"source":"startup"}' | HOME="$rh" CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$uh/demo" sh "$bs" notes demo > "$tmp/out" 2>&1 \
-  || fail "U8 the bootstrap exits 0: $(cat "$tmp/out")"
-[ "$(readlink "$uh/demo/notes")" = "$rh/repos/jacquard-personal/projects/demo" ] || fail "U8 the local folder is linked"
+bs() { printf '%s' "$rh/.claude/jacquard/scripts/cloud/bootstrap.sh"; }   # this box's kit
+tgt() { printf '%s' "$rh/repos/jacquard-personal/projects/demo"; }         # where this box's local folder points
+boot() {  # <session folder> <args…>: the session start as the cloud runs it
+  _s="$1"; shift
+  echo '{"source":"startup"}' | HOME="$rh" CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$_s" sh "$(bs)" "$@" > "$tmp/out" 2>&1
+}
+echo '{"source":"startup"}' | HOME="$rh" CLAUDE_PROJECT_DIR="$uh" sh "$(bs)" notes demo "$uh/demo" >/dev/null 2>&1
+[ -e "$uh/demo/notes" ] || [ -e "$uh/notes" ] && fail "U8 nothing outside the cloud"
+# two repos attached: the session works in the folder that holds them (as the cloud showed)
+boot "$uh" notes demo "$uh/demo" || fail "U8 the bootstrap exits 0: $(cat "$tmp/out")"
+[ "$(readlink "$uh/demo/notes")" = "$(tgt)" ] || fail "U8 the local folder is linked in the project's repo"
 grep -qx '/notes' "$uh/demo/.git/info/exclude" || fail "U8 the link is kept out of git"
+[ "$(readlink "$uh/notes")" = "$(tgt)" ] || fail "U8 the local folder is linked in the session's folder too, for the hooks"
+[ -e "$uh/.git" ] && fail "U8 nothing git-like written in the session's folder"
 out_has 'kit 0.0.0' || fail "U8 the kit's session-start jobs ran (version line): $(cat "$tmp/out")"
-echo '{"source":"startup"}' | HOME="$rh" CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$uh/demo" sh "$bs" ../x demo >/dev/null 2>&1
-[ -e "$uh/x" ] && fail "U8 an unusual local folder is never linked"
+# one repo attached: the session works in the repo; one link
+cloud_box u8b; env_run "$tmp/env.sh"
+boot "$uh/demo" notes demo "$uh/demo" || fail "U8b the bootstrap exits 0"
+[ "$(readlink "$uh/demo/notes")" = "$(tgt)" ] || fail "U8b the local folder is linked in the repo"
+[ -e "$uh/notes" ] && fail "U8b no second link when the session works in the repo"
+# U8c a project folder it cannot trust: never linked anywhere, said in one line
+odd_dir() {  # <case> <session folder> <project folder>
+  cloud_box "$1"; env_run "$tmp/env.sh"
+  boot "$2" notes demo "$3" || fail "$1 the bootstrap exits 0"
+  [ -e "$uh/demo/notes" ] || [ -e "$uh/notes" ] || [ -L "$uh/notes" ] && fail "$1 nothing linked ($3)"
+  out_has 'nothing linked' || fail "$1 says so: $(cat "$tmp/out")"
+}
+odd_dir U8c1 "$uh" demo                    # not a full path
+odd_dir U8c2 "$uh" "$uh/demo/../demo"      # a .. part
+cloud_box U8c3; env_run "$tmp/env.sh"; git clone -q "$url" "$uh/de mo"   # an unusual character, in a real repo
+boot "$uh" notes demo "$uh/de mo"; [ -e "$uh/de mo/notes" ] || [ -e "$uh/notes" ] && fail "U8c3 a folder with an unusual character is never linked"
+odd_dir U8c4 "$uh/jacquard-personal" "$uh/demo"   # not the session's folder nor one level under it
+odd_dir U8c5 "$uh" ""                      # missing
+odd_dir U8c8 "$uh/demo/.." "$uh/demo/../demo"   # a .. part, even one level under a session's folder that has one
+cloud_box U8c6; env_run "$tmp/env.sh"; mkdir "$uh/plain"
+boot "$uh" notes demo "$uh/plain"; [ -e "$uh/plain/notes" ] || [ -e "$uh/notes" ] && fail "U8c6 a folder that is not a repo is never linked"
+cloud_box U8c7; env_run "$tmp/env.sh"; mkdir "$uh/fake"; ln -s "$uh/demo/.git" "$uh/fake/.git"
+boot "$uh" notes demo "$uh/fake"; [ -e "$uh/fake/notes" ] || [ -e "$uh/notes" ] && fail "U8c7 a repo whose .git is a link is never linked"
+grep -qx '/notes' "$uh/demo/.git/info/exclude" 2>/dev/null && fail "U8c7 no exclude written through a .git link"
+# U8d the repo already holds something by the local folder's name: the links would disagree, so neither is made
+cloud_box U8d; env_run "$tmp/env.sh"; echo tracked > "$uh/demo/notes"
+boot "$uh" notes demo "$uh/demo" || fail "U8d the bootstrap exits 0"
+[ "$(cat "$uh/demo/notes")" = tracked ] || fail "U8d the repo's own file is left as it was"
+[ -e "$uh/notes" ] || [ -L "$uh/notes" ] && fail "U8d no second link when the repo's is not the expected one"
+out_has 'not the link' || fail "U8d says so: $(cat "$tmp/out")"
+# U8e a local folder named like an attached repo (the project's own folder, or the layer) is refused
+for l in demo jacquard-personal; do
+  cloud_box "U8e-$l"; env_run "$tmp/env.sh"
+  boot "$uh" "$l" demo "$uh/demo"
+  [ -L "$uh/demo/$l" ] || [ "$(readlink "$uh/$l" 2>/dev/null)" = "$(tgt)" ] && fail "U8e a local folder named $l is never linked"
+done
+cloud_box U8f; env_run "$tmp/env.sh"
+boot "$uh" ../x demo "$uh/demo"; [ -e "$uh/x" ] || [ -L "$uh/demo/../x" ] && fail "U8f an unusual local folder is never linked"
 
 # U10 the local folder rule is the same in the shell and in settings.py: a tool's folder, in any case, refused by both
 for l in .git .github .claude .husky .vscode .devcontainer .config .cache .Claude .VSCODE .idea .jacquard notes; do
   printf '{"repo":"me/demo","local":"%s","kit":"9.9.9","permissions":{"deny":[],"ask":[]}}' "$l" > "$tmp/l.json"
-  py=0; python3 "$kit/scripts/cloud/settings.py" write "$tmp/l.json" "$tmp/l-out.json" demo "$kit/templates/project/claude-settings.local.template.json" 2>/dev/null || py=1
+  py=0; python3 "$kit/scripts/cloud/settings.py" write "$tmp/l.json" "$tmp/l-out.json" demo "$kit/templates/project/claude-settings.local.template.json" /srv/box/demo 2>/dev/null || py=1
   shl=0; (. "$kit/scripts/common.sh"; cloud_local_ok "$l") || shl=1
   [ "$py" = "$shl" ] || fail "U10 settings.py and the shell disagree on $l"
   case "$l" in .jacquard|notes) [ "$py" = 0 ] || fail "U10 $l is a usual local folder" ;; *) [ "$py" = 1 ] || fail "U10 $l is refused" ;; esac
@@ -153,8 +202,24 @@ run setup
 
 # U9 settings.py write refuses a file it cannot trust: nonzero, nothing written
 printf '{"repo":"me/demo","local":"notes","kit":"9.9.9","permissions":{"deny":[1],"ask":[]}}' > "$tmp/bad.json"
-python3 "$kit/scripts/cloud/settings.py" write "$tmp/bad.json" "$tmp/s.json" demo "$kit/templates/project/claude-settings.local.template.json" 2>/dev/null \
+python3 "$kit/scripts/cloud/settings.py" write "$tmp/bad.json" "$tmp/s.json" demo "$kit/templates/project/claude-settings.local.template.json" /srv/box/demo 2>/dev/null \
   && fail "U9 settings.py write takes a rule that is not text"
 [ -e "$tmp/s.json" ] && fail "U9 nothing written"
+# U9b nor a project folder it cannot put in a command as it is: not a full path, a . or .. part, a double slash, an
+# unusual character, a local folder named like the project's folder or the layer
+printf '{"repo":"me/demo","local":"notes","kit":"9.9.9","permissions":{"deny":[],"ask":[]}}' > "$tmp/ok.json"
+for d in demo /srv/box/../demo /srv/./demo /srv//demo "/srv/de mo" "/srv/x'y" '/srv/$(id)' /srv/box/demo/; do
+  python3 "$kit/scripts/cloud/settings.py" write "$tmp/ok.json" "$tmp/s.json" demo "$kit/templates/project/claude-settings.local.template.json" "$d" 2>/dev/null \
+    && fail "U9b settings.py write takes the project folder $d"
+  [ -e "$tmp/s.json" ] && fail "U9b nothing written ($d)"
+done
+for l in demo jacquard-personal; do
+  printf '{"repo":"me/demo","local":"%s","kit":"9.9.9","permissions":{"deny":[],"ask":[]}}' "$l" > "$tmp/l.json"
+  python3 "$kit/scripts/cloud/settings.py" write "$tmp/l.json" "$tmp/s.json" demo "$kit/templates/project/claude-settings.local.template.json" /srv/box/demo 2>/dev/null \
+    && fail "U9b settings.py write takes the local folder $l"
+  rm -f "$tmp/s.json"
+done
+python3 "$kit/scripts/cloud/settings.py" write "$tmp/ok.json" "$tmp/s.json" demo "$kit/templates/project/claude-settings.local.template.json" /srv/box/demo \
+  || fail "U9b settings.py write takes a plain project folder"
 
 finish cloud-setup

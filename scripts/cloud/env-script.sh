@@ -52,7 +52,7 @@ install_kit() {
     want="$(text_field "$f" repo | tr 'A-Z' 'a-z')"; [ -n "$want" ] || continue
     for d in "$attached"/*/; do
       [ -d "$d.git" ] && [ "${d%/}" != "$layer" ] && [ "$(repo_of "$d")" = "$want" ] || continue
-      found=$((found + 1)); name="$n"; json="$f"; repo="$want"
+      found=$((found + 1)); name="$n"; json="$f"; repo="$want"; dir="${d%/}"
     done
   done < "$cands"
   rm -f "$cands"
@@ -66,8 +66,8 @@ install_kit() {
   k="$HOME/.claude/jacquard"; rm -rf "$k"; mkdir -p "$HOME/.claude"
   git clone -q --depth 1 --branch "v$kitv" "$KIT_URL" "$k" >> "$log" 2>&1 || { note "could not fetch the kit v$kitv: nothing installed"; return; }
   python3 "$k/scripts/cloud/settings.py" write "$json" "$HOME/.claude/settings.json.new" "$name" \
-    "$k/templates/project/claude-settings.local.template.json" >> "$log" 2>&1 \
-    || { note "$name: its cloud-session.json was refused: nothing installed"; rm -rf "$k" "$HOME/.claude/settings.json.new"; return; }
+    "$k/templates/project/claude-settings.local.template.json" "$dir" >> "$log" 2>&1 \
+    || { note "$name: its cloud-session.json or its folder was refused: nothing installed"; rm -rf "$k" "$HOME/.claude/settings.json.new"; return; }
   mv "$HOME/.claude/settings.json.new" "$HOME/.claude/settings.json"
   mkdir -p "$HOME/repos" "$HOME/.claude/skills" "$HOME/.claude/agents"
   ln -sfn "$layer" "$HOME/repos/jacquard-personal"
@@ -79,7 +79,10 @@ install_kit() {
 @~/repos/jacquard-personal/preferences.md
 @~/repos/jacquard-personal/projects/$name/index.md
 
-This is a cloud session: \`core/git.md\` › Cloud sync › In a cloud session.
+This is a cloud session: \`core/git.md\` › Cloud sync › In a cloud session. The project's repo is \`$dir\`: git and
+the kit's scripts run there (\`cd\` there first, as a command of its own), and every subagent's prompt names that
+folder, since a subagent starts in the session's folder. When the session starts outside the repo, the repo's own
+\`CLAUDE.md\`, \`.claude/settings.json\` and \`.mcp.json\` do not load: read its \`CLAUDE.md\` before working on its code.
 EOF
   note "kit v$kitv installed for $name"
 }

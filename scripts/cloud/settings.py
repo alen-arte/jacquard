@@ -6,9 +6,9 @@
 #       prints the project's cloud-session.json (cloud.sh setup, on the computer)
 #   settings.py normal <cloud-session.json> <project>
 #       prints the file, checked and rewritten as plain JSON (cloud.sh setup-script embeds that, never the raw file)
-#   settings.py write <cloud-session.json> <settings.json> <project> <template>
-#       writes a cloud session's user settings (the environment's script, in the cloud). Refuses a file it cannot
-#       trust: exit 1, nothing written.
+#   settings.py write <cloud-session.json> <settings.json> <project> <template> <project folder>
+#       writes a cloud session's user settings (the environment's script, in the cloud, with the attached repo it
+#       found). Refuses a file or a folder it cannot trust: exit 1, nothing written.
 import json, re, sys
 
 PROJECT = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
@@ -16,6 +16,9 @@ LOCAL = re.compile(r"[A-Za-z0-9._-]+\Z")
 TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer", ".config", ".cache"}  # common.sh › local_ok
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
+# the attached repo's folder, put in the session start's command as it is: a full path of plain parts
+FOLDER = re.compile(r"(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+\Z")
+LAYER_FOLDER = "jacquard-personal"   # the personal layer's folder among the attached repos
 RULE = re.compile(r"[A-Za-z]+(\([^\n\r]*\))?\Z")                         # Tool or Tool(…), one line
 # not a command of the project's own: a path of this computer (home, absolute), a URL, a domain, an address, a token
 NOT_A_COMMAND = re.compile(r"~/|//|/home/|/Users/|://|domain:|@|[A-Za-z0-9_-]{32,}")
@@ -25,8 +28,11 @@ NOT_A_COMMAND = re.compile(r"~/|//|/home/|/Users/|://|domain:|@|[A-Za-z0-9_-]{32
 ABSOLUTE_IN_COMMAND = re.compile(r"Bash\(.*(?:(?<![A-Za-z0-9._-])/|[A-Za-z]:\\)")
 PROTECTED = "protected-push.sh"   # a protected push goes from the computer, where the push guard runs
 # what a cloud session never edits: the kit, its own settings and instructions, the file that set them
+# and, since a rule written /path names the session's folder there, not the repo: git's own folder, the guard's
+# hook, the Away marker, wherever they are
 FIXED_DENY = ["Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)", "Edit(~/.claude/skills/**)",
-              "Edit(~/.claude/agents/**)", "Edit(**/cloud-session.json)", f"Bash(*{PROTECTED}*)"]
+              "Edit(~/.claude/agents/**)", "Edit(**/cloud-session.json)", f"Bash(*{PROTECTED}*)",
+              "Edit(**/.git/**)", "Edit(**/.husky/pre-push)", "Edit(**/.husky/_/**)", "Edit(**/away/.away-active)"]
 
 
 def refuse(why):
@@ -94,9 +100,19 @@ def load(src, project):
     return d
 
 
-def write(src, dst, project, template):
+def folder_ok(folder, local):
+    """cloud/bootstrap.sh › folder_ok, as far as text goes: a full path of plain parts, none . or .., and a local
+    folder not named like the repo's folder or the layer's (the session's folder may hold all three)."""
+    parts = folder.split("/")[1:]
+    return bool(FOLDER.match(folder)) and not any(x in (".", "..") for x in parts) \
+        and local not in (parts[-1], LAYER_FOLDER)
+
+
+def write(src, dst, project, template, folder):
     d = load(src, project)
     local, perms = d["local"], d["permissions"]
+    if not folder_ok(folder, local):
+        refuse("unusual project folder, or a local folder named like an attached repo")
     t = floor(template, local, project)
     p = t["permissions"]
     ask = p["ask"] + perms.get("ask", [])
@@ -104,7 +120,7 @@ def write(src, dst, project, template):
     p["ask"] = list(dict.fromkeys(r for r in ask if PROTECTED not in r))
     t.setdefault("env", {})["JACQUARD_LOCAL_DIR"] = local   # common.sh › local_folder: no CLAUDE.local.md there
     t["hooks"]["SessionStart"] = [{"hooks": [{"type": "command", "timeout": 20,
-        "command": f"sh \"$HOME/.claude/jacquard/scripts/cloud/bootstrap.sh\" '{local}' '{project}'"}]}]
+        "command": f"sh \"$HOME/.claude/jacquard/scripts/cloud/bootstrap.sh\" '{local}' '{project}' '{folder}'"}]}]
     with open(dst, "w") as f:
         json.dump(t, f, indent=2, ensure_ascii=False)
 
@@ -113,7 +129,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) == 6 and a[0] == "json":
         to_json(*a[1:])
-    elif len(a) == 5 and a[0] == "write":
+    elif len(a) == 6 and a[0] == "write":
         write(*a[1:])
     elif len(a) == 3 and a[0] == "normal":   # the file as checked JSON, rewritten: what setup-script embeds
         print(json.dumps(load(a[1], a[2]), indent=2, ensure_ascii=False))
