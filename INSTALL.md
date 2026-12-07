@@ -77,7 +77,7 @@ done
 
 ## 3. Your personal layer (private)
 
-1. Create a **private** repository from the `personal/` folder of this kit.
+1. Create a **private** repository named `jacquard-personal` from the `personal/` folder of this kit (cloud sessions find it by that name, step 6).
 2. Clone it to `~/repos/jacquard-personal/` (not under `~/.claude/`: see above).
 3. Fill `preferences.md` (only the keys you want to change) and `privacy-terms.txt` (your name, handles, collaborators, project names).
 4. Backups: in Present, after work is committed or a project's documents change, Claude runs `scripts/personal-sync.sh` from the project repo. It commits that project's folder in your personal layer and pushes the layer's `main`, fast-forward only. It refuses unless `gh` is signed in and the layer's `main` tracks a private GitHub repo where you are the only collaborator. The project sessions never run git in the layer directly.
@@ -110,9 +110,9 @@ With the computer on, Remote Control lets you drive a session on it from the pho
 
 Once, for every project: in claude.ai/code, create one environment and paste into its **Setup script** field the script that `~/.claude/jacquard/scripts/cloud.sh setup-script` prints in any project. It holds no project data: it installs the kit at the version each project asks for, from the kit's fixed address, and writes the session's settings and instructions. Each project's kit version reaches the cloud with that project's `cloud-session.json`, not with this script: when a cloud session says its kit differs from the project's, the fix is on the computer (`cloud.sh setup`, after `/jacquard-update` when the project is behind, then `personal-sync.sh`).
 
-Per project, once (`/kickoff` and `/jacquard-update` do it): `cloud.sh setup` writes the project's `cloud-session.json` in your personal layer (its repo, local folder, kit version and its own permission rules), which reaches the cloud with the layer. The project's repo must be private with no other collaborators; when `origin` is shared with other people, add a private repo of your own as a second remote and name it in the project's local git config: `git config jacquard.cloudRemote <name>`.
+Per project, at kickoff and after each kit update or permission change (`/kickoff` and `/jacquard-update` do it): `cloud.sh setup` writes the project's `cloud-session.json` in your personal layer (its repo, local folder, kit version and its own permission rules), which reaches the cloud with the layer. The project's repo must be private with no other collaborators; when `origin` is shared with other people, add a private repo of your own as a second remote and name it in the project's local git config: `git config jacquard.cloudRemote <name>`.
 
-Each cloud session: attach two repos, the project and `jacquard-personal`. The session works on its own `claude/…` branch and backs up documents to your layer. Back at the computer, `cloud.sh status` says what the cloud left and `cloud.sh bring` brings it here by merging, with stops for files that run and for anything it cannot check (`core/git.md` › Cloud sync). The kit's own repo is never worked in a cloud session.
+Each cloud session: attach two repos, the project and your layer, whose GitHub repo must be named `jacquard-personal` (the session finds it by its folder, which takes the repo's name). The session works on its own `claude/…` branch and backs up documents to your layer. Back at the computer, `cloud.sh status` says what the cloud left and `cloud.sh bring` brings it here by merging, with stops for files that run and for anything it cannot check (`core/git.md` › Cloud sync). The kit's own repo is never worked in a cloud session.
 
 From 0.2.18 or earlier: `/jacquard-update` moves each repo off the old `cloud/<branch>` model, with your yes for each step that changes GitHub.
 

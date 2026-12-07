@@ -9,6 +9,8 @@
 #   settings.py write <cloud-session.json> <settings.json> <project> <template> <project folder>
 #       writes a cloud session's user settings (the environment's script, in the cloud, with the attached repo it
 #       found). Refuses a file or a folder it cannot trust: exit 1, nothing written.
+#   settings.py folder <project folder> <local folder>
+#       exit 0 if the folder rule takes them, 1 if not (the tests compare it with common.sh › cloud_folder_ok)
 import json, re, sys
 
 PROJECT = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
@@ -16,7 +18,8 @@ LOCAL = re.compile(r"[A-Za-z0-9._-]+\Z")
 TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer", ".config", ".cache"}  # common.sh › local_ok
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
-# the attached repo's folder, put in the session start's command as it is: a full path of plain parts
+# the attached repo's folder, put in the session start's command as it is: a full path of plain parts, none
+# starting with a dot
 FOLDER = re.compile(r"(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+\Z")
 LAYER_FOLDER = "jacquard-personal"   # the personal layer's folder among the attached repos
 RULE = re.compile(r"[A-Za-z]+(\([^\n\r]*\))?\Z")                         # Tool or Tool(…), one line
@@ -29,10 +32,13 @@ ABSOLUTE_IN_COMMAND = re.compile(r"Bash\(.*(?:(?<![A-Za-z0-9._-])/|[A-Za-z]:\\)"
 PROTECTED = "protected-push.sh"   # a protected push goes from the computer, where the push guard runs
 # what a cloud session never edits: the kit, its own settings and instructions, the file that set them
 # and, since a rule written /path names the session's folder there, not the repo: git's own folder, the guard's
-# hook, the Away marker, wherever they are
+# hook, the Away marker, wherever they are (the marker also by the layer's path, which an allow rule opens)
 FIXED_DENY = ["Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)", "Edit(~/.claude/skills/**)",
               "Edit(~/.claude/agents/**)", "Edit(**/cloud-session.json)", f"Bash(*{PROTECTED}*)",
-              "Edit(**/.git/**)", "Edit(**/.husky/pre-push)", "Edit(**/.husky/_/**)", "Edit(**/away/.away-active)"]
+              "Edit(**/.git/**)", "Edit(**/.husky/pre-push)", "Edit(**/.husky/_/**)", "Edit(**/away/.away-active)",
+              "Edit(~/repos/jacquard-personal/projects/*/away/.away-active)"]
+# for the same reason, the repo's own settings (they can carry hooks) ask wherever the repo is
+FIXED_ASK = ["Edit(**/.claude/**)"]
 
 
 def refuse(why):
@@ -101,11 +107,12 @@ def load(src, project):
 
 
 def folder_ok(folder, local):
-    """cloud/bootstrap.sh › folder_ok, as far as text goes: a full path of plain parts, none . or .., and a local
-    folder not named like the repo's folder or the layer's (the session's folder may hold all three)."""
-    parts = folder.split("/")[1:]
-    return bool(FOLDER.match(folder)) and not any(x in (".", "..") for x in parts) \
-        and local not in (parts[-1], LAYER_FOLDER)
+    """common.sh › cloud_folder_ok: a full path of plain parts, none starting with a dot, never the layer's folder;
+    and a local folder not named like it or the layer (the session's folder may hold all three)."""
+    if not FOLDER.match(folder):
+        return False
+    name = folder.rsplit("/", 1)[1]
+    return name != LAYER_FOLDER and local not in (name, LAYER_FOLDER)
 
 
 def write(src, dst, project, template, folder):
@@ -117,7 +124,7 @@ def write(src, dst, project, template, folder):
     p = t["permissions"]
     ask = p["ask"] + perms.get("ask", [])
     p["deny"] = list(dict.fromkeys(p["deny"] + FIXED_DENY + [r for r in ask if PROTECTED in r] + perms.get("deny", [])))
-    p["ask"] = list(dict.fromkeys(r for r in ask if PROTECTED not in r))
+    p["ask"] = list(dict.fromkeys([r for r in ask if PROTECTED not in r] + FIXED_ASK))
     t.setdefault("env", {})["JACQUARD_LOCAL_DIR"] = local   # common.sh › local_folder: no CLAUDE.local.md there
     t["hooks"]["SessionStart"] = [{"hooks": [{"type": "command", "timeout": 20,
         "command": f"sh \"$HOME/.claude/jacquard/scripts/cloud/bootstrap.sh\" '{local}' '{project}' '{folder}'"}]}]
@@ -131,6 +138,8 @@ if __name__ == "__main__":
         to_json(*a[1:])
     elif len(a) == 6 and a[0] == "write":
         write(*a[1:])
+    elif len(a) == 3 and a[0] == "folder":   # tests: the folder rule alone, exit 0 or 1, as cloud_folder_ok answers
+        sys.exit(0 if folder_ok(a[1], a[2]) else 1)
     elif len(a) == 3 and a[0] == "normal":   # the file as checked JSON, rewritten: what setup-script embeds
         print(json.dumps(load(a[1], a[2]), indent=2, ensure_ascii=False))
     else:

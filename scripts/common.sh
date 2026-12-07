@@ -36,6 +36,15 @@ cloud_local_ok() {
   local_ok "$1" || return 1
   case "$1" in .jacquard) ;; .*) return 1 ;; esac
 }
+# cloud_folder_ok <folder> <local folder>: the attached repo's folder a cloud session's start command carries, as text:
+# a full path of plain parts, none starting with a dot, never the layer's folder; and a local folder not named like it
+# or the layer, since the session's folder may hold all three. Its twin is cloud/settings.py › folder_ok.
+cloud_folder_ok() {
+  case "$1" in /*) ;; *) return 1 ;; esac
+  case "$1" in *[!A-Za-z0-9._/-]*|*//*|*/|*/.*) return 1 ;; esac
+  case "${1##*/}" in jacquard-personal) return 1 ;; esac
+  [ "$2" != "${1##*/}" ] && [ "$2" != jacquard-personal ]
+}
 
 # project_ok <name>: a project folder name in the personal layer: lowercase letters, digits, '.', '_' and '-'
 project_ok() { case "$1" in ""|[!a-z0-9]*|*[!a-z0-9._-]*) return 1 ;; esac; }

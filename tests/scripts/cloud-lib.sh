@@ -6,7 +6,8 @@
 # Gives: cloud (the script), sync (personal-sync.sh), layer, p (the project's folder in the layer), commit_layer, w, r
 # (the project's bare repo), lr (the layer's), kr (an installed kit: the kit's working files at tag v9.9.9, its origin
 # the public https address of me/jacquard), run, out_has, raw_controls, cloud_session <branch>, cs (the cloud project
-# clone), cl (the cloud layer clone), in_cloud <dir> <command…> (with the cloud's local folder variable set).
+# clone), cl (the cloud layer clone), in_cloud <dir> <command…> (with the cloud's local folder variable set); and for
+# the cloud's own machine: jget, cloud_box, env_run, boot, tgt.
 . "$(dirname "$0")/lib.sh"
 cloud="${CLOUD_SH:-$kit/scripts/cloud.sh}"
 sync="${PERSONAL_SYNC_SH:-$kit/scripts/personal-sync.sh}"
@@ -101,3 +102,25 @@ cloud_link() { ln -s "$cl/projects/demo" "$cs/notes"; printf '/notes\n' >> "$cs/
 cloud_commit() { mkdir -p "$(dirname "$1/$2")"; printf '%s\n' "$3" > "$1/$2"; (cd "$1" && git add -A -- "$2" && git commit -q -m "${4:-cloud}"); }
 # cloud_send <dir> [ref]: what the cloud session sends to its remote (its branch, or the ref given)
 cloud_send() { (cd "$1" && git push -q origin "HEAD:refs/heads/${2:-$(git symbolic-ref --short HEAD)}"); }
+
+# The cloud's machine, for cloud-env.test.sh: jget <file> <python index> prints that part of a JSON file
+jget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval("d"+sys.argv[2])))' "$1" "$2"; }
+# cloud_box <name>: a fresh machine, the attached repos under a home of their own, root's home apart. Sets box, uh
+# (where repos are attached) and rh (root's home)
+cloud_box() {
+  box="$tmp/box-$1"; uh="$box/attached"; rh="$box/root"; mkdir -p "$uh" "$rh"
+  git clone -q "$url" "$uh/demo"; git clone -q "$lurl" "$uh/jacquard-personal"
+}
+# env_run <script>: runs the environment's script as the cloud would, before the session, the kit's address served
+# from the local kit
+env_run() {
+  HOME="$rh" JQ_USER_HOME="$uh" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$kr.insteadOf" \
+    GIT_CONFIG_VALUE_0=https://github.com/me/jacquard.git bash "$1" > "$tmp/out" 2>&1
+}
+# boot <session folder> <args…>: the box's session start as the cloud runs it; tgt: where the box's local folder points
+boot() {
+  _s="$1"; shift
+  echo '{"source":"startup"}' | HOME="$rh" CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$_s" \
+    sh "$rh/.claude/jacquard/scripts/cloud/bootstrap.sh" "$@" > "$tmp/out" 2>&1
+}
+tgt() { printf '%s' "$rh/repos/jacquard-personal/projects/demo"; }
