@@ -56,6 +56,15 @@ Wait for the OK. Apply changes the user asks for and show only what changed.
 4. Roles: from `~/.claude/jacquard/roles/`, filled with the placeholders described in `roles/README.md`, into `<local>/roles/`.
 5. Documents to create now, from `~/.claude/jacquard/templates/docs/`, into `<local>/docs/`, in `docs_language`, with `{{LOCAL_FOLDER}}` filled with `<local>`. Only those.
 6. Write the kit version (from `~/.claude/jacquard/CHANGELOG.md`) in `index.md`.
+7. **Working from the phone** (`core/git.md` › Cloud sync), in a repo with a remote, once the push guard is in. Ask, with three options: "Do you want to work on this project from your phone?"
+   - **No:** nothing to do.
+   - **With the computer on:** Claude Code's Remote Control drives this computer's session from the phone, with everything as it is here: nothing to set up in the kit. Say so in one line.
+   - **Also with the computer off** (a cloud session): only where the kit can reach the cloud: not the kit's own repo (never worked in a cloud session), and `<local>` a link into the personal layer (a plain folder cannot reach the cloud: say so and stop here). Then:
+     - `cloud_sync` not `on` in the preferences: it applies to every project and is the standing OK for pushing the work branch to the cloud remote when work closes; turn it on only on the user's yes.
+     - Fill `project.md` › Git › Cloud remote: `origin`, or a separate private remote when origin is shared with other people (the user runs `git config jacquard.cloudRemote <name>` themselves, since the permissions deny `git config`).
+     - Run `~/.claude/jacquard/scripts/cloud.sh setup`, spelled exactly so: it writes the project's `cloud-session.json` in the personal layer and lists its rules; say what it printed, then back it up with `personal-sync.sh` (`core/git.md` › Personal layer backup). If it refuses (the repo is not private, the installed kit is not at its tag), say why in one line.
+     - Ask whether the user already has the general cloud environment (one for every project). If not, run `~/.claude/jacquard/scripts/cloud.sh setup-script` and give the steps: on claude.ai/code, create an environment, paste the script into its Setup script field, save. Once, never per project.
+     - Say what each cloud session needs: the two repos attached, this project and `jacquard-personal`; and that back at the computer, the session start brings the cloud's work with `cloud.sh status` and `bring`.
 
 ## 6. Adoption (C, D)
 
@@ -72,7 +81,7 @@ Adoption touches **only the working-system files** (roles, rules, memories, comm
 - D: the other person's planning and rules stay read-only; their areas become boundaries in `project.md`; nothing of Jacquard is referenced from tracked files.
 - **Initial audit** (`core/method.md`): offer it, with its own OK, once the files exist: a full audit per `core/review.md`. Its findings become roadmap items or `RF#`.
 - **Structure check** (repos with code): offer once to measure the existing debt (`core/docs-system.md`, Refactor backlog › Measuring existing debt). If the audit runs too, its engineers get the output and read whole only the flagged files.
-- **Cloud sync** (`core/git.md` › Cloud sync): with `cloud_sync` not set, say in one line that it exists and is off, and turn it on in the preferences only if the user asks. With it on: fill `project.md` › Git › Cloud remote (`origin`, or a separate private remote when origin is shared: the user runs `git config jacquard.cloudRemote <name>` themselves, since the permissions deny `git config`), and offer the first `cloud.sh prepare` (`core/git.md` › Cloud sync).
+- **An old cloud setup** (`cloud/<branch>` branches on the repo's remote, a `cloud.sh prepare` in the old rules): it is the model before 0.2.19. Leave the old branches as they are and say in one line that `/jacquard-update` step 16 moves the repo off it (the work left there, the default branch, the old branches); section 5 step 7 sets up the current one.
 
 ## 7. Verify
 
