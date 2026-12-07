@@ -13,8 +13,9 @@
 landing() {
   rm -f "$tmpd/landing-guessed"; : > "$tmpd/conflicted"
   if git merge-base --is-ancestor HEAD "$1"; then git rev-parse "$1^{tree}"; return 0; fi
-  # line 1: the tree, conflicts or not; then the files left in conflict ($tmpd/conflicted), up to a blank line
-  git $safe_git -c core.quotePath=false merge-tree --write-tree --name-only HEAD "$1" > "$tmpd/mt" 2>/dev/null || true
+  # line 1: the tree, conflicts or not; then the files left in conflict ($tmpd/conflicted), up to a blank line. -z: no
+  # name quoted (one with a line break holds a \001 there and matches nothing: ignored.sh refuses it before)
+  git $safe_git merge-tree --write-tree --name-only -z HEAD "$1" 2>/dev/null | tr '\n\000' '\001\n' > "$tmpd/mt" || true
   _t="$(sed -n 1p "$tmpd/mt")"; sed -n '2,/^$/p' "$tmpd/mt" | sed '/^$/d' | sort -u > "$tmpd/conflicted"
   if [ "$(git cat-file -t "$_t" 2>/dev/null)" != tree ]; then _t="$(git rev-parse "$1^{tree}")"; : > "$tmpd/landing-guessed"; fi
   printf '%s\n' "$_t"

@@ -28,6 +28,11 @@ cloud_session claude/g1 r1-feat; cloud_commit "$cs" .gitignore '!CLAUDE.local.md
 h="$h0"; run bring claude/g1; st=$?
 stops_3 G1 CLAUDE.local.md; stops_3 G1 '!CLAUDE.local.md'
 back "$h"
+# G1b the rule is named for a name with letters beyond ASCII too
+ex '/dé.env'; echo k > dé.env
+cloud_session claude/g1b r1-feat; cloud_commit "$cs" .gitignore '!dé.env'; cloud_send "$cs"
+run bring claude/g1b; st=$?
+stops_3 G1b 'let through by .gitignore: !dé.env'; back "$h"; rm -f dé.env
 
 # G2 a negation beats the global excludes file (core.excludesFile); G2b one named from the repo's top
 printf '/.env.local\n' > "$tmp/global-ignore"; git config core.excludesFile "$tmp/global-ignore"; echo 'key=1' > .env.local
@@ -156,6 +161,17 @@ cloud_session claude/g13b r1-feat; (cd "$cs" && printf '/x.txt\n/z.txt\n' > .git
 cloud_commit "$cs" .gitattributes '.gitignore working-tree-encoding=UTF-16' 2>/dev/null; cloud_send "$cs"
 run bring claude/g13b; st=$?
 stops_1 G13b 'how git reads a .gitignore'; back "$h"
+# G13d a .gitignore in a folder named with a \ is read back, never refused as unreadable (git quotes it: exit 3)
+cloud_session claude/g13d r1-feat; cloud_commit "$cs" 'a\b/.gitignore' '*.tmp'; cloud_send "$cs"
+run bring claude/g13d; st=$?
+[ "$st" = 3 ] && ! out_has 'cannot be checked' || fail "G13d a folder named with a \\ is checked: $(cat "$tmp/out")"
+back "$h"
+# G13c a .gitignore in conflict in a folder git quotes (a "): still refused, with the step
+h13="$h"; mkdir -p 'q"d'; printf '/x.txt\n' > 'q"d/.gitignore'; git add -A -- 'q"d'; git commit -q -m qd; git push -q origin r1-feat
+cloud_session claude/g13c r1-feat; cloud_commit "$cs" 'q"d/.gitignore' '!CLAUDE.local.md'; cloud_send "$cs"
+printf '/y.txt\n' > 'q"d/.gitignore'; git commit -q -am 'qd y'; h="$(git rev-parse HEAD)"
+run bring claude/g13c; st=$?
+stops_1 G13c 'by hand'; h="$h13"; back "$h"; git push -q -f origin r1-feat; rm -rf 'q"d'
 
 # G14 a .gitignore at a path git never writes (inside .git), in a tree not made by git: refused (exit 1)
 cloud_session claude/g14 r1-feat

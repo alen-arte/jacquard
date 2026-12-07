@@ -1,7 +1,7 @@
 # Jacquard cloud sync, sourced by cloud.sh: the cloud's work comes here by merging, never by copying commits. Code by
 # merging its branch; the layer's documents by moving the layer's main forward. Each check runs on the commit id that
 # is then merged, never on a branch name a fetch could move in between, and on what will land, never on what the
-# branch alone changed. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, layer_others),
+# branch alone changed. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, crossed, layer_others),
 # inbound.sh (landing, code_runs, no_overwrite), ignored.sh (unignores, no_unchecked) and find.sh (is_main).
 # How git runs here (and works a merge out, in landing): the project's hooks off (a hook the cloud added never runs on
 # the way in); no directory-rename guess; no submodule cloned from a .gitmodules that came.
@@ -77,7 +77,7 @@ layer_dirty() { git status --porcelain --untracked-files=no | cut -c4- | plain |
 layer_forward() {
   _base="$(git merge-base main "$1")" || die "the layer's main shares no history with its remote's: nothing done"
   # the check reads one base; a crossed history has more, and the rebase could bring what that base hides
-  [ "$(git merge-base --all main "$1" | grep -c .)" = 1 ] ||
+  ! crossed main "$1" ||
     die "the layer's main and its remote's have a crossed history (several merge bases): nothing done. In the personal layer, from your terminal: git log -p main..$1, then only if the user wants it: git rebase $1, then personal-sync.sh"
   say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top

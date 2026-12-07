@@ -5,7 +5,7 @@
 # one way to ask git in a stand-in. What cannot be checked goes to $tmpd/unchecked; no_unchecked refuses it (never
 # accepted). State lives in $tmpd files, not variables: callers run these in $(...) and pipes; the one variable, _ic,
 # is set by sim_now, which no_overwrite (the first check of every bring) runs in the caller's shell, before sim_then
-# and unignores. Needs common.sh (plain, capped, lower), rule.sh's tab and cloud.sh's tmpd.
+# and unignores. Needs common.sh (plain, capped, lower), rule.sh (tab, crossed) and cloud.sh's tmpd.
 
 # fold_case: lower case when this repo ignores case ($_ic, set by sim_now), so a .GitIgnore or a Sub/ folder is where
 # a disk that ignores case puts it
@@ -15,11 +15,11 @@ spec() { if [ "${_ic:-}" = true ]; then printf ':(literal,icase)%s' "$1"; else p
 # odd_part <path>: a part git never writes (empty, ., .., .git in any case): a tree that holds one was not made by git
 odd_part() { printf '/%s/' "$(lower "$1")" | grep -qE '/(\.|\.\.|\.git)?/'; }
 # unquoted <name as git lists it>: the name; one git quotes for a " or a \ is read back; one it quotes for a control
-# character cannot be: returns 1
+# character cannot be: returns 1 (any \ left once each \\ and \" is taken out)
 unquoted() {
   case "$1" in \"*) ;; *) printf '%s\n' "$1"; return 0 ;; esac
   _u="${1#\"}"; _u="${_u%\"}"
-  if printf '%s' "$_u" | grep -q '\\[^"\\]'; then return 1; fi
+  if printf '%s' "$_u" | sed 's/\\[\\"]//g' | grep -q '\\'; then return 1; fi
   printf '%s\n' "$_u" | sed 's/\\\(["\\]\)/\1/g'
 }
 # names <what>: reads names as git lists them, prints each read back; one that cannot be goes to unchecked
@@ -105,7 +105,7 @@ sim_now() {
 # only the tip changed it; one both sides changed, or a crossed history, cannot be checked.
 landing_ignores() {
   if [ -z "${2:-}" ] || [ ! -f "$tmpd/landing-guessed" ]; then tree_entries "$1" | is_ignore_file 1; return 0; fi
-  [ "$(git merge-base --all HEAD "$2" | grep -c .)" = 1 ] ||
+  ! crossed HEAD "$2" ||
     { echo "a crossed history (several merge bases): what it does to .gitignore files, only git 2.38 or newer checks" >> "$tmpd/unchecked"; return 0; }
   _lb="$(git merge-base HEAD "$2")"
   { tree_entries HEAD; tree_entries "$2"; } | is_ignore_file 1 | cut -f1 | names "a .gitignore from the cloud" | sort -u | while IFS= read -r _lp; do
@@ -163,9 +163,10 @@ unignores() {
   awk -F '\t' '$1 == "unreadable" { print "a name that cannot be checked: " $2 }' "$tmpd/res-then" "$tmpd/res-inside" >> "$tmpd/unchecked"
   : > "$tmpd/report"
   if [ -s "$tmpd/freed" ]; then
-    # the stop is decided above; this only names the rule, and a name it leaves out still counts
-    fold_case < "$tmpd/freed" | sed 's|^|./|' | { ask_in "$tmpd/sim-then" -v -n --stdin 2>/dev/null || true; } |
-      awk -F '\t' '{ n = $2; sub(/^\.\//, "", n); r = $1; sub(/^[^:]*:[0-9]*:/, "", r); f = $1; sub(/:.*/, "", f)
+    # the stop is decided above; this only names the rule, and a name it leaves out still counts. -z: four fields a
+    # name (source, line, pattern, name), none quoted
+    fold_case < "$tmpd/freed" | sed 's|^|./|' | tr '\n' '\000' | { ask_in "$tmpd/sim-then" -v -n -z --stdin 2>/dev/null || true; } |
+      tr '\000' '\n' | awk 'NR % 4 == 1 { f = $0 } NR % 4 == 3 { r = $0 } NR % 4 == 0 { n = $0; sub(/^\.\//, "", n)
         print n "\t" (r == "" ? "nothing ignores it there" : "let through by " f ": " r) }' > "$tmpd/rules"
     fold_case < "$tmpd/freed" > "$tmpd/freed-f"
     paste "$tmpd/freed" "$tmpd/freed-f" |
