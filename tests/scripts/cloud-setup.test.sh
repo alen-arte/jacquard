@@ -36,7 +36,8 @@ grep -q 'src/generated' "$json" || fail "U1b a project-relative Edit rule travel
 out_has 'stay on this computer' && out_has '/opt/tools' || fail "U1b setup names the deny rules that stay here: $(cat "$tmp/out")"
 # a kit rule filled with this project's name is the kit's, which the cloud gets anyway: never said to stay here
 sed_i 's#"Bash(git clean\*)", #"Bash(git clean*)", "Edit(~/repos/jacquard-personal/projects/demo/away/.away-active)", #' .claude/settings.local.json
-run setup; out_has 'stay on this computer.*away-active' && fail "U1b the kit's rule for the Away marker is not said to stay here: $(cat "$tmp/out")"
+run setup || fail "U1b setup fails with the kit rule: $(cat "$tmp/out")"
+out_has 'stay on this computer.*away-active' && fail "U1b the kit's rule for the Away marker is not said to stay here: $(cat "$tmp/out")"
 cp "$tmp/settings.bak" .claude/settings.local.json; run setup
 
 # U2 setup refuses: a kit not at its version's tag, a cloud remote that is not private, the kit's own repo
