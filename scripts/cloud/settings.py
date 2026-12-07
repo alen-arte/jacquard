@@ -2,7 +2,7 @@
 # kit's permission template at the kit's version. The project's cloud-session.json carries only the project's own rules,
 # so a file rewritten in the cloud can add rules but never take the kit's away, and never sets a hook.
 # Usage:
-#   settings.py json <settings.local.json> <template> <owner/repo> <local folder> <kit version>
+#   settings.py json <settings.local.json> <template> <owner/repo> <local folder> <kit version> <project>
 #       prints the project's cloud-session.json (cloud.sh setup, on the computer)
 #   settings.py normal <cloud-session.json> <project>
 #       prints the file, checked and rewritten as plain JSON (cloud.sh setup-script embeds that, never the raw file)
@@ -69,14 +69,14 @@ def own_rules(rules, kit_rules):
             and not NOT_A_COMMAND.search(r) and not ABSOLUTE_IN_COMMAND.match(r)]
 
 
-def to_json(src, template, repo, local, kit):
-    if not REPO.match(repo) or not local_ok(local) or not KIT.match(kit):
-        refuse("unusual repo, local folder or kit version")
+def to_json(src, template, repo, local, kit, project):
+    if not REPO.match(repo) or not local_ok(local) or not KIT.match(kit) or not PROJECT.match(project):
+        refuse("unusual repo, local folder, kit version or project name")
     try:
         perms = json.load(open(src)).get("permissions", {})
     except FileNotFoundError:
         perms = {}
-    kit_perms = floor(template, local, "project")["permissions"]
+    kit_perms = floor(template, local, project)["permissions"]   # filled as this project's, so its kit rules match
     kept = [r for r in perms.get("deny", []) if isinstance(r, str) and r not in kit_perms["deny"]
             and r not in own_rules([r], kit_perms["deny"])]
     if kept:   # a deny rule that stays here leaves the cloud without it: said every time
@@ -134,7 +134,7 @@ def write(src, dst, project, template, folder):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if len(a) == 6 and a[0] == "json":
+    if len(a) == 7 and a[0] == "json":
         to_json(*a[1:])
     elif len(a) == 6 and a[0] == "write":
         write(*a[1:])

@@ -7,7 +7,7 @@ template="$kit/templates/project/claude-settings.local.template.json"
 # kit_slug: owner/repo of the installed kit's origin, or nothing
 kit_slug() { github_slug "$(git -C "$kit" remote get-url origin 2>/dev/null)"; }
 # session_json <owner/repo>: the cloud-session.json this computer would write now
-session_json() { python3 "$parts/settings.py" json "$repo/.claude/settings.local.json" "$template" "$1" "$local_dir" "$(kit_version "$kit")"; }
+session_json() { python3 "$parts/settings.py" json "$repo/.claude/settings.local.json" "$template" "$1" "$local_dir" "$(kit_version "$kit")" "${proj##*/}"; }
 # rules_of <json text>: "<deny|ask>: <rule>", one per line
 rules_of() {
   printf '%s\n' "$1" | python3 -c 'import json, sys; d = json.load(sys.stdin)

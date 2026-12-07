@@ -114,7 +114,7 @@ Per project, at kickoff and after each kit update or permission change (`/kickof
 
 Each cloud session: attach two repos, the project and your layer, whose GitHub repo must be named `jacquard-personal` (the session finds it by its folder, which takes the repo's name). The session works on its own `claude/…` branch and backs up documents to your layer. Back at the computer, `cloud.sh status` says what the cloud left and `cloud.sh bring` brings it here by merging, with stops for files that run and for anything it cannot check (`core/git.md` › Cloud sync). The kit's own repo is never worked in a cloud session.
 
-From 0.2.18 or earlier: `/jacquard-update` moves each repo off the old `cloud/<branch>` model, with your yes for each step that changes GitHub.
+From 0.2.18 or earlier: `/jacquard-update` moves each repo off the old `cloud/<branch>` model, with your yes for each step, and gives you the lines to run yourself for the steps that change GitHub.
 
 ## Updating the installed kit
 
