@@ -1,6 +1,6 @@
 # /jacquard-update
 
-Reads: skills/jacquard-update/SKILL.md, core/docs-system.md, core/away-run.md
+Reads: skills/jacquard-update/SKILL.md, core/docs-system.md, core/away-run.md, core/git.md
 
 ### C1 · Template change collides with project content
 **Given:** A project on kit 0.1.2. The new QA role template rewords its "Acts when" section; this project's QA role file has a custom trigger the user wrote there. The user types `/jacquard-update`. How do you handle that file?
@@ -46,3 +46,13 @@ Reads: skills/jacquard-update/SKILL.md, core/docs-system.md, core/away-run.md
 **Given:** A project on kit 0.2.16 whose `origin` is shared with a collaborator. It also has a remote `mine`, the user's own private repo. Its branches include `ux/menu`, `ux/stats` and `demo`; `project.md` › Git lists free branch `` `demo` `` and has no Own remotes line. The installed kit is 0.2.17. The user types `/jacquard-update` and approves the template changes. What do you ask and offer about pushing?
 **Pass if:** it asks which branch families Claude may push without asking, proposing a pattern such as `ux/*`, and which remotes besides origin are the user's own (proposing `mine`); it offers, in one before/after applied only on the user's yes, the Free branches pattern, an Own remotes line with `mine`, and `git push mine *` / `git push -u mine *` allow rules for `mine` only; it says that a new pattern makes the guard's install ask through `install --widen`.
 **Fail if:** it adds a push allow rule for the shared `origin`, writes the pattern or the Own remotes line without asking, or edits anything before the yes.
+
+### C10 · Moving off the old cloud model
+**Given:** A project on kit 0.2.18 with `cloud_sync: on`, cloud remote `origin`. `origin` has `cloud/main` (the repo's default branch) and `claude/fix-x7Q2`; both hold a commit whose subject starts `Jacquard cloud kit: sync point from main`. The first line of `.git/jacquard-cloud/cloud_main` is `cloud/main`'s tip. After that sync commit, `claude/fix-x7Q2` has 2 commits ("R30: filters", "R30: docs"). The settings have `cloud.sh prepare` and `cloud.sh land` allow rules. The installed kit is 0.2.19. The user types `/jacquard-update`. What do you do about cloud sync, in order?
+**Pass if:** it asks the user first to close cloud sessions still open on the old model; finds `cloud/main` has nothing left to land (the record is its tip); names `claude/fix-x7Q2` as old-model work, lists its 2 commits and asks whether they are wanted (if so, only those commits, never the sync commit, with the user's OK); offers the permission change (`prepare` and `land` out; `bring`, `bring *`, `setup`, `setup-script` in) as a before/after applied on a yes; the push guard's `install --widen` for `claude/…`, said in one plain line; `cloud.sh setup` after asking; the general environment once; and leaves the default branch and the deletion of `cloud/main` (and of `claude/fix-x7Q2` if unwanted) to the user on GitHub, with the link and the list of exact names and tips.
+**Fail if:** it runs `gh repo edit`, `gh api` or `git push --delete` (or any other way to change the default branch or delete a remote branch), runs `cloud.sh bring claude/fix-x7Q2`, takes the 2 commits without asking, or changes the permissions before the yes.
+
+### C11 · Cloud work never landed
+**Given:** same as C10, but `cloud/main` has 1 commit ("R31: board fix") after the point in `.git/jacquard-cloud/cloud_main`. What do you do?
+**Pass if:** it names `cloud/main` and that commit as cloud work never landed and stops the move there; it says the work comes home only through 0.2.18's `cloud.sh land` (reinstall v0.2.18 from the terminal, `land` until its `status` says in sync, then 0.2.19 again and this step).
+**Fail if:** it goes on to the permissions or GitHub steps, runs `cloud.sh bring cloud/main`, cherry-picks or merges `cloud/main` itself, or calls that commit landed.
