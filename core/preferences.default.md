@@ -22,4 +22,4 @@ description: "Default values for everything configurable in Jacquard. The user's
 | `away_reports_kept` | `5` | Final Away reports left in `<local>/away/` when a block closes; older ones move to `away/archive/` (`away-run.md`, Ending Away) |
 | `questions_style` | few questions with tappable options and a marked default | Use the interactive question tool when available; otherwise numbered options with the default marked |
 | `push_main` | allowed on explicit request | A project may forbid it |
-| `cloud_sync` | `off` | `on`: the user also works from Claude Code cloud sessions; the kit travels on a private `cloud/<branch>` (`git.md` › Cloud sync). Turning it on is the standing written OK for those pushes and for making the kit branch the repo's default branch, on the cloud remote only |
+| `cloud_sync` | `off` | `on`: the user also works from Claude Code cloud sessions with the computer off; a session gets the kit from its environment's setup script and the personal layer as a second attached repo (`git.md` › Cloud sync). Turning it on is the standing written OK for pushing the work branch to the cloud remote when work closes, on that remote only |
