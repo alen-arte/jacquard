@@ -46,6 +46,14 @@ printf '%s\n' '## Stack' > "$tmp/nolimits.md"
 sc --project "$tmp/nolimits.md"; has "warn 200 · cap 300; settings: core defaults (.*has no Code limits section)" || fail "S1c a project.md without Code limits says so (got: $out)"
 cp "$script" "$tmp/alone.sh"; out="$("$tmp/alone.sh" 2>&1)"; st=$?
 [ "$st" = 2 ] && has "nothing was checked" || fail "S1d without its awk parts it must exit 2, never pass (got $st: $out)"
+# one part missing, whatever its kind (an awk program or a sourced shell part): the same clean stop, naming it
+mkdir "$tmp/partial"; cp "$script" "$tmp/partial/"; cp -R "$kit/scripts/structure-check" "$tmp/partial/"
+for p in paths.sh codemap.awk; do
+  mv "$tmp/partial/structure-check/$p" "$tmp/partial/$p.off"
+  out="$("$tmp/partial/structure-check.sh" 2>&1)"; st=$?
+  [ "$st" = 2 ] && has "nothing was checked: structure-check/$p is missing" || fail "S1e without $p it must exit 2, naming it (got $st: $out)"
+  mv "$tmp/partial/$p.off" "$tmp/partial/structure-check/$p"
+done
 
 start 2; echo "const w = 2;" >> src/big.ts
 sc --base main; [ "$st" = 1 ] && has "✗ size.*src/big.ts.*grew: put the new code in a new module" ||

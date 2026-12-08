@@ -23,6 +23,7 @@
 # Exit 0: no ✗ · 1: at least one ✗ · 2: usage or git error. The last line is "✓ no findings" or "Flagged: <files|none>",
 # the files a reviewer reads whole (only this change's files, except a new cycle); paths with spaces are not supported there.
 # Before it, "Flagged past the cap: <files>" names the flagged files past the cap, whatever flagged them.
+# Parts, in structure-check/: settings.sh (Code limits), paths.sh (path and list rules), and one awk program per check.
 set -f
 export LC_ALL=C
 
@@ -49,7 +50,12 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
-for p in edges cycles duplicates colours codemap; do [ -f "$here/$p.awk" ] || die "nothing was checked: structure-check/$p.awk is missing"; done
+for p in edges.awk cycles.awk duplicates.awk colours.awk codemap.awk aliases.awk settings.sh paths.sh; do
+  [ -f "$here/$p" ] || die "nothing was checked: structure-check/$p is missing"
+done
+. "$here/settings.sh"
+. "$here/paths.sh"
+tab="$(printf '\t')"
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repository"
 cd "$root" || die "cannot enter $root"
 [ -n "$project" ] || project="$root/.jacquard/project.md"
@@ -57,62 +63,10 @@ tmp="$(mktemp -d)" || die "cannot create a temporary folder"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 2' HUP INT TERM
 
-# Settings: only the Code limits section counts; the path is shown without the home folder
-case "$project" in "$root"/*) shown="${project#"$root"/}" ;; "$HOME"/*) shown="~/${project#"$HOME"/}" ;; *) shown="$project" ;; esac
-settings="core defaults (no project.md)"
-: > "$tmp/raised"
-if [ -f "$project" ]; then
-  awk '/^## / { on = ($0 ~ /^## Code limits/); next } on' "$project" > "$tmp/limits"
-  settings="core defaults ($shown has no Code limits section)"
-fi
-if [ -s "$tmp/limits" ]; then
-  settings="$shown"
-  ticks() { awk -v key="$1" 'index($0, key) { s = $0; while (match(s, /`[^`]+`/)) { printf "%s ", substr(s, RSTART + 1, RLENGTH - 2); s = substr(s, RSTART + RLENGTH) } }' "$tmp/limits"; }
-  n="$(awk 'match($0, /warn at [0-9]+/) { print substr($0, RSTART + 8, RLENGTH - 8); exit }' "$tmp/limits")"; [ -n "$n" ] && warn="$n"
-  n="$(awk 'match($0, /cap at [0-9]+/) { print substr($0, RSTART + 7, RLENGTH - 7); exit }' "$tmp/limits")"; [ -n "$n" ] && cap="$n"
-  # paths <line>: its values in backticks, a leading ./ dropped (git paths have none)
-  paths() { for _v in $(ticks "$1"); do printf '%s ' "${_v#./}"; done; }
-  exempt="$exempt $(paths 'Files exempt')"
-  # raised caps as "<cap><TAB><path>"
-  awk 'index($0, "Raised caps") { s = $0; while (match(s, /`[^`]+`[ \t]+cap[ \t]+(at[ \t]+)?[0-9]+/)) { m = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-    p = m; sub(/^`/, "", p); sub(/`.*/, "", p); sub(/^\.\//, "", p); n = m; sub(/.*[^0-9]/, "", n); print n "\t" p } }' "$tmp/limits" > "$tmp/raised"
-  tokens="$tokens $(paths 'Where configuration, tokens and copy live')"
-  repeat_names="$repeat_names $(ticks 'Names that repeat by convention')"
-  # a folder may be written without its closing /
-  for g in $(paths 'Folders that run separately'); do case "$g" in */ | *\*) ;; *) g="$g/" ;; esac; separate="$separate $g"; done
-fi
+read_settings
 
-# in_list <path> <globs…>: a glob ending in / means everything under that folder
-in_list() { _p="$1"; shift; for _g; do case "$_g" in */) _g="$_g*" ;; esac; case "$_p" in $_g) return 0 ;; esac; done; return 1; }
-# apart <path>: the closest listed folder that runs separately holding it (the longest match), or "" for the rest
-apart() { _best=""; for _g in $separate; do in_list "$1" "$_g" && [ ${#_g} -gt ${#_best} ] && _best="$_g"; done; printf '%s' "$_best"; }
-has_ext() { _e="${1##*.}"; [ "$_e" != "$1" ] || return 1; case " $2 " in *" $_e "*) return 0 ;; esac; return 1; }
-# filter <list> <extensions> [notests]: the listed files with one of the extensions that are not exempt
-filter() {
-  while IFS= read -r _f; do
-    has_ext "$_f" "$2" || continue
-    in_list "$_f" $exempt && continue
-    [ "${3:-}" = notests ] && in_list "$_f" $test_globs && continue
-    printf '%s\n' "$_f"
-  done < "$1"
-}
-# inside <path>: a relative path that stays in the repo (paths come from git, which can store ".." entries)
-inside() { case "$1" in "" | /* | .. | ../* | */../* | */..) return 1 ;; esac; return 0; }
-# existing: the listed paths that are regular files in the repo, never through a symlink
-existing() { while IFS= read -r _f; do inside "$_f" && [ -f "$_f" ] && [ ! -L "$_f" ] && printf '%s\n' "$_f"; done; }
 # Wildcard aliases from tsconfig/jsconfig "paths" in the current folder, as "prefix<TAB>target" (first target only)
-aliases() {
-  for _c in tsconfig.json jsconfig.json; do
-    [ -f "$_c" ] && awk '
-      match($0, /"baseUrl"[ \t]*:[ \t]*"[^"]*"/) { s = substr($0, RSTART, RLENGTH); sub(/^"baseUrl"[ \t]*:[ \t]*"/, "", s); sub(/"$/, "", s); b = s }
-      pend != "" && match($0, /"[^"]*\*"/) { key[++n] = pend; tgt[n] = substr($0, RSTART + 1, RLENGTH - 3); pend = ""; next }
-      match($0, /"[^"]*\*"[ \t]*:[ \t]*\[[ \t]*"[^"]*\*"/) { s = substr($0, RSTART, RLENGTH); k = s; sub(/^"/, "", k); sub(/\*".*/, "", k)
-        t = s; sub(/.*\[[ \t]*"/, "", t); sub(/\*"$/, "", t); key[++n] = k; tgt[n] = t; next }
-      match($0, /"[^"]*\*"[ \t]*:[ \t]*\[[ \t]*$/) { k = substr($0, RSTART + 1); sub(/\*".*/, "", k); pend = k }
-      END { for (i = 1; i <= n; i++) { p = (b == "" || b == "." ? "" : b "/") tgt[i]; while (sub(/^\.\//, "", p)) ; print key[i] "\t" p } }' "$_c"
-  done
-  return 0
-}
+aliases() { for _c in tsconfig.json jsconfig.json; do [ -f "$_c" ] && awk -f "$here/aliases.awk" "$_c"; done; return 0; }
 edges() { awk -v list="$1" -v exts="$import_ext" -v aliases="$2" -f "$here/edges.awk"; }
 failed() { die "nothing was checked: the $1 step failed"; }
 
@@ -140,9 +94,6 @@ echo "structure-check: $(awk 'END { print NR }' "$tmp/code") code files $scope (
 block=0; warns=0; flagged=""; pre_warn=0; pre_cap=0; pre_colour=0; pre_dup=0
 flag() { for _f; do case " $flagged " in *" $_f "*) ;; *) flagged="${flagged:+$flagged }$_f" ;; esac; done; }
 report() { printf '%s %s  %s\n' "$1" "$2" "$3"; if [ "$1" = "✗" ]; then block=$((block + 1)); else warns=$((warns + 1)); fi; }
-tab="$(printf '\t')"
-# lookup <file> <key> <column>: the value in that column of the first line whose other column is <key>
-lookup() { awk -F "$tab" -v k="$2" -v c="$3" '$(3 - c) == k { print $c; exit }' "$1"; }
 
 # Base copies of this change's code files, under their current names (renames resolved): the "before" of each finding
 mkdir "$tmp/cbase" || die "cannot create a temporary folder"
@@ -158,7 +109,6 @@ if [ "$all" != 1 ]; then
 fi
 
 # Sizes: only what this change made worse is flagged
-count_lines() { awk -v list="$1" 'BEGIN { while ((getline f < list) > 0) { n = 0; while ((getline l < f) > 0) n++; close(f); print n "\t" f } }'; }
 count_lines "$tmp/code" > "$tmp/sizes"
 (cd "$tmp/cbase" && count_lines "$tmp/cbase.list") > "$tmp/sizes.base"
 while IFS="$tab" read -r n f; do
