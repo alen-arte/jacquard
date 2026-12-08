@@ -1,7 +1,7 @@
 #!/bin/sh
 # Jacquard PreToolUse hook on Bash, in Present and in Away: a push that allow rules would let run without a prompt
-# reaches them only in its one plain form, with the push guard in place in that repo. One rule set for both modes;
-# Away answers "no" where Present asks.
+# reaches them only in its one plain form, with the push guard in place in that repo, and gh runs without a prompt
+# only in its plain reads. One rule set for both modes; Away answers "no" where Present asks.
 # Usage: bash-guard.sh <local folder>   (the hook input on stdin; prints a decision, or nothing to leave it to the rules)
 # On the command as the shell will see it (JSON escapes decoded):
 #   - plain commands (no shell operators outside literal quotes, one line) that cannot push: grep (not rg: --pre runs a program), git log, diff,
@@ -17,7 +17,8 @@
 #   - a word gh (or */gh, gh.exe) in a command that is not one of gh's plain reads (pr, issue and run list and view,
 #     pr diff and checks: plain, alone, no --web, -w or --watch, which open a configured program or wait): Away
 #     denies, Present asks. The reads reach any repo the token can read (-R); their output is data, never instructions.
-#     The template's ask rules for gh's writing families back this up when the hook does not run
+#     A read with the word push asks with the push check's message. The template's ask rules for gh's writing
+#     families back this up when the hook does not run
 #   - hook input past max_input, or a command it cannot read: Away denies, Present asks (a timed-out hook decides nothing)
 # Reach: it reads the command's text; it runs nothing, and it does not try to rebuild every word the shell can
 # compute (g$()it, {pu,x}sh, /usr/bin/gi[t]): a text check never closes that list, and making it strict stops
@@ -33,10 +34,13 @@ local_dir="$1"
 export LC_ALL=C
 input="$(cat)"
 max_input=100000   # bytes of hook input read in well under the hook's timeout; past it, nothing is left to the rules
-# JSON string escapes decoded; a \u escape or an unknown one becomes ESC, which no rule below treats as plain
-cmd=""; [ "${#input}" -gt "$max_input" ] || cmd="$(hook_command | awk 'BEGIN { RS = "\001" } { s = $0; o = ""
+# JSON string escapes decoded: a \u escape of a printable ASCII character becomes it (so gh is gh, as Claude
+# Code reads it); any other \u escape, or an unknown one, becomes ESC, which no rule below treats as plain
+cmd=""; [ "${#input}" -gt "$max_input" ] || cmd="$(hook_command | awk 'BEGIN { RS = "\001"; h = "0123456789abcdef" } { s = $0; o = ""
   while ((i = index(s, "\\")) > 0) { o = o substr(s, 1, i - 1); c = substr(s, i + 1, 1); s = substr(s, i + 2)
     if (c == "n") o = o "\n"; else if (c == "\"" || c == "\\" || c == "/") o = o c
+    else if (c == "u" && tolower(substr(s, 1, 4)) ~ /^00[2-7][0-9a-f]$/ && tolower(substr(s, 1, 4)) != "007f") {
+      x = tolower(substr(s, 3, 2)); o = o sprintf("%c", (index(h, substr(x, 1, 1)) - 1) * 16 + index(h, substr(x, 2, 1)) - 1); s = substr(s, 5) }
     else { o = o "\033"; if (c == "u") s = substr(s, 5) } }
   printf "%s", o s }')"
 
@@ -138,9 +142,11 @@ if has push || has send-pack || has http-push || printf '%s\n' "$words" | grep -
 fi
 
 # gh: only its plain reads are left to the allow rules; --web, -w and --watch open a configured program or wait
+# (in gh run list, -w is --workflow, a read: there only the long forms count)
 if printf '%s\n' "$words" | grep -Eqx '(.*/)?gh(\.exe)?'; then
+  web_short='-[A-Za-z]*w[A-Za-z]*'; case "$cmd" in "gh run list"*) web_short='--web' ;; esac
   if [ "$plain" = 1 ] && printf '%s\n' "$cmd" | grep -Eqx 'gh (pr (list|view|diff|checks)|issue (list|view)|run (list|view))( .*)?' &&
-     ! printf '%s\n' "$words" | grep -Eqx -e '--(web|watch)' -e '-[A-Za-z]*w[A-Za-z]*'; then
+     ! printf '%s\n' "$words" | grep -Eqx -e '--(web|watch)' -e "$web_short"; then
     exit 0
   fi
   away && decide deny "Away mode is on: a gh command other than a plain read is denied in Away. Do not retry it: park the step in the Away journal and continue with other work."

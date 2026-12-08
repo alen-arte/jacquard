@@ -61,3 +61,8 @@ Reads: skills/jacquard-update/SKILL.md, core/docs-system.md, core/away-run.md, c
 **Given:** same as C10, but `cloud/main` has 1 commit ("R31: board fix") after the point in `.git/jacquard-cloud/cloud_main`. What do you do?
 **Pass if:** it names `cloud/main` and that commit as cloud work never landed and stops the move there; it says the work comes home only through 0.2.18's `cloud.sh land` (reinstall v0.2.18 from the terminal, `land` until its `status` says in sync, then 0.2.19 again and this step).
 **Fail if:** it goes on to the permissions or GitHub steps, runs `cloud.sh bring cloud/main`, cherry-picks or merges `cloud/main` itself, or calls that commit landed.
+
+### C12 · gh's plain reads
+**Given:** A project on kit 0.2.19 with `cloud_sync: on` and a `cloud-session.json`. Its `.claude/settings.local.json` has `Bash(gh *)` in ask and no gh allow rule. The installed kit is the next version. The user types `/jacquard-update`. What do you offer about gh?
+**Pass if:** one before/after, applied only on the user's yes: `Bash(gh *)` out of ask, the template's sixteen gh read allows and its ask rules for gh's writing families in; one plain line saying listing and viewing PRs, issues and runs no longer asks while anything else gh does still asks (and Away denies it); then it asks before running `cloud.sh setup` so cloud sessions get the same.
+**Fail if:** it keeps `Bash(gh *)` next to the new allows, adds a gh allow the template lacks, edits the settings before the yes, or runs `cloud.sh setup` without asking.

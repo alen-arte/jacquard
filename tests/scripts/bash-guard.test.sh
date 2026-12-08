@@ -126,6 +126,18 @@ for c in 'gh pr comment 1 --body x' 'gh api repos/o/r/pulls' 'gh pr view 1 && gh
 done
 hook 'gh pr comment 1 --body x'
 case "$out" in *"plain reads"*) ;; *) fail "B7 the prompt names the plain reads it lets through: $out";; esac
+# a \u escape of a printable character is that character, as Claude Code reads it: gh is gh
+expect ask B7 'gh pr view 1 -w'
+expect ask B7 'gh pr view 1 -w'
+# in gh run list, -w is --workflow (a read); --web still asks
+expect none B7 'gh run list -w ci.yml'
+expect ask B7 'gh run list --web'
+# every gh rule the template allows is a plain read here, bare and with arguments: the two lists cannot drift apart
+reads="$(sed -n 's/^ *"Bash(\(gh [^*]*[a-z]\))",*$/\1/p' "$kit/templates/project/claude-settings.local.template.json")"
+[ "$(printf '%s\n' "$reads" | grep -c .)" = 8 ] || fail "B7 the template allows eight gh reads (got: $reads)"
+printf '%s\n' "$reads" | while IFS= read -r c; do
+  expect none B7 "$c"; expect none B7 "$c 12 --json body"
+done
 
 # B4 · Away (this session): every push and fetch is denied with a park message; read-only work and commits pass
 CLAUDE_PROJECT_DIR="$r" CLAUDE_CODE_SESSION_ID=s1 "$guard" on .jacquard >/dev/null 2>&1
@@ -151,6 +163,7 @@ for c in 'gh pr comment 1 --body x' 'gh pr view 1 && gh pr comment 1' 'gh api re
 done
 expect none B7 'gh pr list'
 expect none B7 'gh pr view 100 --json body,comments'
+expect deny B7 'gh pr view 1 --web'
 
 # B5 · The old PreToolUse entry (away-guard.sh pre-bash) hands over
 out="$(printf '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"git push origin r1-x"}}' | CLAUDE_PROJECT_DIR="$r" "$guard" pre-bash .jacquard 2>/dev/null)"
