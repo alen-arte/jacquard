@@ -27,6 +27,13 @@ for r in 'Edit(**/.git/**)' 'Edit(**/.husky/pre-push)' 'Edit(**/.husky/_/**)' 'E
 done
 jget "$s" '["permissions"]["ask"]' | grep -qF '"Edit(**/.claude/**)"' || fail "U4 the repo's own .claude asks in the cloud"
 grep -q 'bash-guard.sh' "$s" && grep -q 'away-guard.sh' "$s" || fail "U4 the kit's guards are hooks there"
+# gh: its plain reads run there as on the computer, with bash-guard.sh asking for every other gh (a PreToolUse hook)
+jget "$s" '["hooks"]["PreToolUse"]' | grep -q 'bash-guard.sh' || fail "U4 bash-guard.sh runs before every command there"
+for r in 'Bash(gh pr list *)' 'Bash(gh pr view)' 'Bash(gh run view *)'; do
+  jget "$s" '["permissions"]["allow"]' | grep -qF "\"$r\"" || fail "U4 the gh read $r runs without asking there"
+done
+jget "$s" '["permissions"]["ask"]' | grep -qF '"Bash(gh *)"' && fail "U4 no kit ask rule hides the gh reads there"
+jget "$s" '["permissions"]["ask"]' | grep -qF '"Bash(gh pr merge*)"' || fail "U4 gh's writing families ask there too"
 grep -q 'protected-push.sh' "$s" && [ "$(jget "$s" '["permissions"]["ask"]' | grep -c protected-push)" = 0 ] || fail "U4 a protected push is denied there, not asked"
 c="$rh/.claude/CLAUDE.md"
 grep -qx '@~/.claude/jacquard/core/standards.md' "$c" && grep -qx '@~/repos/jacquard-personal/preferences.md' "$c" \

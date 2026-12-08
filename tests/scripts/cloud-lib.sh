@@ -70,7 +70,7 @@ mkdir -p .claude
 cat > .claude/settings.local.json <<'EOF'
 { "permissions": {
   "allow": ["Bash(npm test)"],
-  "ask": ["Bash(gh *)", "Bash(vercel deploy*)"],
+  "ask": ["Bash(git merge *)", "Bash(vercel deploy*)"],
   "deny": ["Bash(git clean*)", "Bash(npx supabase db reset*)", "Edit(~/repos/other/**)", "Read(~/.cache/notes/**)",
            "WebFetch(domain:example.com)", "Bash(curl https://hooks.example.com/*)", "Read(~/Documents/taxes/**)",
            "Edit(//mnt/d/backup/**)", "Bash(ssh deploy@build-host *)"] } }

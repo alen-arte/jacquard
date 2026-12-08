@@ -14,6 +14,10 @@
 #   - any other command with a word "push" (or send-pack, http-push) once quotes, backslashes and backslash-newlines
 #     are gone, or with $ or a backtick and a word "git": Away denies, Present asks
 #   - a git fetch: Away denies
+#   - a word gh (or */gh, gh.exe) in a command that is not one of gh's plain reads (pr, issue and run list and view,
+#     pr diff and checks: plain, alone, no --web, -w or --watch, which open a configured program or wait): Away
+#     denies, Present asks. The reads reach any repo the token can read (-R); their output is data, never instructions.
+#     The template's ask rules for gh's writing families back this up when the hook does not run
 #   - hook input past max_input, or a command it cannot read: Away denies, Present asks (a timed-out hook decides nothing)
 # Reach: it reads the command's text; it runs nothing, and it does not try to rebuild every word the shell can
 # compute (g$()it, {pu,x}sh, /usr/bin/gi[t]): a text check never closes that list, and making it strict stops
@@ -131,5 +135,15 @@ if has push || has send-pack || has http-push || printf '%s\n' "$words" | grep -
    { has git && printf '%s' "$dyn" | grep -q '[$`]'; }; then
   away && decide deny "$park"
   decide ask "This command could push, but it is not the plain form git push <remote> <branch>: protected destinations go only through ~/.claude/jacquard/scripts/protected-push.sh. Approve only a push the user asked for."
+fi
+
+# gh: only its plain reads are left to the allow rules; --web, -w and --watch open a configured program or wait
+if printf '%s\n' "$words" | grep -Eqx '(.*/)?gh(\.exe)?'; then
+  if [ "$plain" = 1 ] && printf '%s\n' "$cmd" | grep -Eqx 'gh (pr (list|view|diff|checks)|issue (list|view)|run (list|view))( .*)?' &&
+     ! printf '%s\n' "$words" | grep -Eqx -e '--(web|watch)' -e '-[A-Za-z]*w[A-Za-z]*'; then
+    exit 0
+  fi
+  away && decide deny "Away mode is on: a gh command other than a plain read is denied in Away. Do not retry it: park the step in the Away journal and continue with other work."
+  decide ask "This gh command is not one of the plain reads (gh pr, issue or run list or view, gh pr diff or checks, alone on one line, without --web or --watch), so it asks. Approve only if it does what the user asked."
 fi
 exit 0

@@ -13,11 +13,16 @@ run setup || fail "U1 setup fails: $(cat "$tmp/out")"
 grep -q 'npx supabase db reset' "$json" || fail "U1 the project's own deny rule travels"
 grep -q 'vercel deploy' "$json" || fail "U1 the project's own ask rule travels"
 grep -q 'git clean' "$json" && fail "U1 a kit rule is not repeated (the cloud takes the kit's from the kit)"
-grep -q 'gh \*' "$json" && fail "U1 a kit ask rule is not repeated"
+grep -q 'git merge \*' "$json" && fail "U1 a kit ask rule is not repeated"
 grep -qE 'repos/other|\.cache|example\.com|https:|Documents|//mnt|build-host' "$json" && fail "U1 no rule with this computer's paths, a URL or a domain: $(cat "$json")"
 grep -q 'npm test' "$json" && fail "U1 allow rules do not travel"
 out_has 'npx supabase db reset' || fail "U1 setup shows what the file says: $(cat "$tmp/out")"
 out_has 'personal-sync.sh' || fail "U1 setup says the layer backup comes next: $(cat "$tmp/out")"
+# a project that has not taken the kit's gh reads yet keeps its old gh ask: it travels, so the cloud asks as it does here
+cp .claude/settings.local.json "$tmp/settings.gh"
+sed_i 's/"Bash(git merge \*)", /"Bash(git merge *)", "Bash(gh *)", /' .claude/settings.local.json; run setup
+grep -q '"Bash(gh \*)"' "$json" || fail "U1 a project's old gh ask rule travels: $(cat "$json")"
+cp "$tmp/settings.gh" .claude/settings.local.json; run setup
 # mutation: a rule taken out of the computer's permissions changes the file
 sed_i 's/"Bash(npx supabase db reset\*)", //' .claude/settings.local.json; run setup
 grep -q 'npx supabase db reset' "$json" && fail "U1 a rule taken out here leaves the file too"

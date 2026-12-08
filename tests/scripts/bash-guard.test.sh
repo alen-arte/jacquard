@@ -110,6 +110,23 @@ done
 expect ask B6 'git push stranger demo'
 case "$out" in *"Own remotes"*) ;; *) fail "B6 a remote off the list asks, naming project.md › Git › Own remotes: $out";; esac
 
+# B7 · Present: gh's plain reads (pr, issue and run list and view; pr diff and checks), alone on one line, are left
+# to the allow rules; any other gh, or one chained, redirected or built, asks
+for c in 'gh pr list' 'gh pr list --limit 1' 'gh pr view 100 --json body,files,comments' 'gh pr view' 'gh pr diff 12' \
+         'gh pr checks 12' 'gh issue list' 'gh issue view 3 --comments' 'gh run list' 'gh run view 9 --log-failed' \
+         "gh pr list --search 'is:open; draft:false'" 'grep -n gh core/git.md' 'git commit -m \"R79: gh reads\"'; do
+  expect none B7 "$c"
+done
+for c in 'gh pr comment 1 --body x' 'gh api repos/o/r/pulls' 'gh pr view 1 && gh pr comment 1' 'gh pr view 1 > out.txt' \
+         'gh pr view 1 | tee out.txt' '/usr/bin/gh pr comment 1' '\"gh\" pr comment 1' 'g\\h pr comment 1' 'gh pr list\ngh pr comment 1' \
+         'gh pr checkout 1' 'gh run download 9' 'gh pr merge 1' 'gh -R o/r pr comment 1' 'GH_HOST=x gh pr list' \
+         'gh issue create --title x' 'gh pr viewx 1' 'gh pr view $(echo 1)' 'gh pr view 1 --web' 'gh pr view 1 -w' \
+         'gh run view 9 -wv' 'gh pr checks 1 --watch' 'gh pr list --web=true' 'gh.exe pr comment 1' 'gh.exe pr list'; do
+  expect ask B7 "$c"
+done
+hook 'gh pr comment 1 --body x'
+case "$out" in *"plain reads"*) ;; *) fail "B7 the prompt names the plain reads it lets through: $out";; esac
+
 # B4 · Away (this session): every push and fetch is denied with a park message; read-only work and commits pass
 CLAUDE_PROJECT_DIR="$r" CLAUDE_CODE_SESSION_ID=s1 "$guard" on .jacquard >/dev/null 2>&1
 for c in 'git push origin r1-x' 'git fetch origin' 'cd x && git  push -u origin r1' 'g\\it push origin main' 'env git push origin r1' \
@@ -127,6 +144,13 @@ expect deny B4 "git log $(awk 'BEGIN { while (n++ < 12000) printf "x x x x x " }
 case "$out" in *park*) ;; *) fail "B4 a command past the length cap is denied with the park message: $out";; esac
 expect none B4 'grep -rn \"git push\" scripts'
 expect none B4 'git commit -m \"R1: push button\"'
+# B7 · Away: a gh that is not a plain read is denied with the park message; the plain reads pass
+for c in 'gh pr comment 1 --body x' 'gh pr view 1 && gh pr comment 1' 'gh api repos/o/r/pulls' '/usr/bin/gh pr comment 1'; do
+  expect deny B7 "$c"
+  case "$out" in *park*) ;; *) fail "B7 the Away denial says to park the step: $out";; esac
+done
+expect none B7 'gh pr list'
+expect none B7 'gh pr view 100 --json body,comments'
 
 # B5 · The old PreToolUse entry (away-guard.sh pre-bash) hands over
 out="$(printf '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"git push origin r1-x"}}' | CLAUDE_PROJECT_DIR="$r" "$guard" pre-bash .jacquard 2>/dev/null)"

@@ -153,4 +153,26 @@ for r in 'Bash(git push *--no-v*)' 'Bash(git push *$*)' 'Bash(git push *`*)' 'Ba
 done
 printf '%s\n' "$ask" | grep -qxF 'Edit(/.claude/**)' || fail "S11 editing .claude/ must ask"
 
+# S12 · gh: exactly its plain reads are allowed, bare or with arguments (bash-guard.sh asks for every other gh, or a
+# chained one); no ask rule hides them (ask is checked before allow); gist, repo create and repo edit stay denied
+gh_reads='Bash(gh issue list *)|Bash(gh issue list)|Bash(gh issue view *)|Bash(gh issue view)|Bash(gh pr checks *)|Bash(gh pr checks)|Bash(gh pr diff *)|Bash(gh pr diff)|Bash(gh pr list *)|Bash(gh pr list)|Bash(gh pr view *)|Bash(gh pr view)|Bash(gh run list *)|Bash(gh run list)|Bash(gh run view *)|Bash(gh run view)|'
+got="$(printf '%s\n' "$allow" | grep '^Bash(gh' | LC_ALL=C sort | tr '\n' '|')"
+[ "$got" = "$gh_reads" ] || fail "S12 gh allow rules: exactly the sixteen plain reads (got: $got)"
+# ask rules for gh's writing families are the backstop when the hook does not run; none may match a read, bare or not
+gh_ask="$(printf '%s\n' "$ask" | sed -n 's/^Bash(\(gh .*\))$/\1/p')"
+for w in 'gh pr merge 1' 'gh pr comment 1' 'gh api x' 'gh issue create' 'gh release create v1' 'gh repo delete o/r' 'gh secret set X' 'gh auth token'; do
+  hit=0
+  printf '%s\n' "$gh_ask" | while IFS= read -r p; do case "$w" in $p) exit 3 ;; esac; done; [ $? = 3 ] && hit=1
+  [ "$hit" = 1 ] || fail "S12 no ask rule backs up the hook for '$w'"
+done
+for r in 'gh pr list' 'gh pr list --limit 1' 'gh pr view' 'gh pr view 1' 'gh pr diff 1' 'gh pr checks 1' 'gh issue list' \
+         'gh issue view 1' 'gh run list' 'gh run view 1'; do
+  printf '%s\n' "$gh_ask" | while IFS= read -r p; do case "$r" in $p) exit 3 ;; esac; done
+  [ $? = 3 ] && fail "S12 an ask rule for gh hides the read '$r' (ask is checked before allow)"
+done
+for r in 'Bash(gh gist *)' 'Bash(gh repo create*)' 'Bash(gh repo edit*)'; do
+  printf '%s\n' "$deny" | grep -qxF "$r" || fail "S12 no deny rule $r"
+done
+grep -qF 'pr`, `issue` and `run` `list` and `view`' "$kit/core/git.md" || fail "S12 core/git.md does not name the gh reads that run without asking"
+
 finish "settings-template"
