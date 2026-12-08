@@ -126,9 +126,13 @@ for c in 'gh pr comment 1 --body x' 'gh api repos/o/r/pulls' 'gh pr view 1 && gh
 done
 hook 'gh pr comment 1 --body x'
 case "$out" in *"plain reads"*) ;; *) fail "B7 the prompt names the plain reads it lets through: $out";; esac
-# a \u escape of a printable character is that character, as Claude Code reads it: gh is gh
-expect ask B7 'gh pr view 1 -w'
-expect ask B7 'gh pr view 1 -w'
+# a JSON escape (backslash, u, four hex digits) of a printable character is that character, as Claude Code reads it.
+# The backslash is built, so no editor turns the escape into its character in this file
+bs="$(printf '\134')"
+expect ask B7 "${bs}u0067h pr view 1 -w"
+expect ask B7 "gh pr view 1 -${bs}u0077"
+expect none B7 "${bs}u0067h pr view 1"
+expect ask B7 "gh pr view 1 ${bs}u007f"
 # in gh run list, -w is --workflow (a read); --web still asks
 expect none B7 'gh run list -w ci.yml'
 expect ask B7 'gh run list --web'

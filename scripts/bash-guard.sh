@@ -34,7 +34,7 @@ local_dir="$1"
 export LC_ALL=C
 input="$(cat)"
 max_input=100000   # bytes of hook input read in well under the hook's timeout; past it, nothing is left to the rules
-# JSON string escapes decoded: a \u escape of a printable ASCII character becomes it (so gh is gh, as Claude
+# JSON string escapes decoded: a \u escape of a printable ASCII character becomes it (so backslash-u0067 then h is gh, as Claude
 # Code reads it); any other \u escape, or an unknown one, becomes ESC, which no rule below treats as plain
 cmd=""; [ "${#input}" -gt "$max_input" ] || cmd="$(hook_command | awk 'BEGIN { RS = "\001"; h = "0123456789abcdef" } { s = $0; o = ""
   while ((i = index(s, "\\")) > 0) { o = o substr(s, 1, i - 1); c = substr(s, i + 1, 1); s = substr(s, i + 2)
