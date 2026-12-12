@@ -169,11 +169,25 @@ expect none B7 'gh pr list'
 expect none B7 'gh pr view 100 --json body,comments'
 expect deny B7 'gh pr view 1 --web'
 
-# B5 · The old PreToolUse entry (away-guard.sh pre-bash) hands over
-out="$(printf '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"git push origin r1-x"}}' | CLAUDE_PROJECT_DIR="$r" "$guard" pre-bash .jacquard 2>/dev/null)"
-[ "$(decision)" = deny ] || fail "B5 away-guard.sh pre-bash must hand over to bash-guard.sh (got: $out)"
+# B4 · Another session's Away does not stop this one
 out="$(printf '{"session_id":"s2","tool_name":"Bash","tool_input":{"command":"git fetch origin"}}' | CLAUDE_PROJECT_DIR="$r" "$bg" .jacquard 2>/dev/null)"
-[ -z "$out" ] || fail "B5 another session's Away does not stop this one (got: $out)"
+[ -z "$out" ] || fail "B4 another session's Away does not stop this one (got: $out)"
+
+# B5 · The PreToolUse entry of settings made before 0.2.16 (away-guard.sh pre-bash) is retired: it blocks every Bash
+# call with exit 2 (the only code that blocks; any other lets Bash run without bash-guard.sh) and a message for Claude,
+# whatever the state: in Away, and with no Away marker and no project found
+pre_bash() { # pre_bash <case> <project dir>, run from $3 (default: here)
+  out="$(cd "${3:-.}" && printf '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"git push origin r1-x"}}' | CLAUDE_PROJECT_DIR="$2" "$guard" pre-bash .jacquard 2>"$tmp/err")"; st=$?
+  err="$(cat "$tmp/err")"
+  [ "$st" = 2 ] || fail "$1 away-guard.sh pre-bash must exit 2, which blocks the Bash call (got $st)"
+  [ -z "$out" ] || fail "$1 nothing on stdout, no decision (got: $out)"
+  for w in bash-guard.sh /jacquard-update 'park the step' 'do not edit'; do
+    case "$err" in *"$w"*) ;; *) fail "$1 the message must say '$w' (got: $err)";; esac
+  done
+}
+pre_bash B5 "$r"
 CLAUDE_PROJECT_DIR="$r" CLAUDE_CODE_SESSION_ID=s1 "$guard" off .jacquard >/dev/null 2>&1
+mkdir -p "$tmp/bare"
+pre_bash B5b "$tmp/bare" "$tmp/bare"
 
 finish "bash-guard"

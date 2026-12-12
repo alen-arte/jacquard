@@ -65,11 +65,19 @@ go "$copy/scripts/session-start.sh" s9 startup
 [ "$st" = 0 ] || fail "H4 a failing job must not fail the hook (got $st)"
 case "$out" in "$reminder"*) ;; *) fail "H4 the reminder must come even when the Away part fails (got: $out)";; esac
 
-# H5 · Settings made before session-start.sh name away-guard.sh session-start: it does every job
+# H5 · The SessionStart entry of settings made before 0.2.16 (away-guard.sh session-start) is retired: it runs no job and
+# says so as context for Claude (stdout, exit 0: SessionStart's exit 2 only reaches the user)
 CLAUDE_CODE_SESSION_ID=s1 "$guard" on .local >/dev/null 2>&1
-out="$(printf '{"session_id":"s1","source":"resume"}' | "$guard" session-start .local 2>/dev/null)"
-[ ! -e "$marker" ] || fail "H5 the old entry must still clear the Away session's marker"
-case "$out" in "$reminder"*) ;; *) fail "H5 the old entry must still give the reminder (got: $out)";; esac
+behind
+out="$(printf '{"session_id":"s1","source":"resume"}' | "$guard" session-start .local 2>/dev/null)"; st=$?
+[ "$st" = 0 ] || fail "H5 the retired entry exits 0, so its message is context (got $st)"
+[ -e "$marker" ] || fail "H5 the retired entry runs no job: the marker stays"
+case "$out" in "$reminder"*) fail "H5 the retired entry runs no job: no version reminder (got: $out)";; esac
+for w in session-start.sh /jacquard-update 'first reply' 'push nothing'; do
+  case "$out" in *"$w"*) ;; *) fail "H5 the message must say '$w' (got: $out)";; esac
+done
+[ "$(printf '%s\n' "$out" | grep -c .)" = 1 ] || fail "H5 one line of context (got: $out)"
+rm -f "$marker"
 
 # H6 · Misuse: no local folder is a usage error that prints nothing as context
 out="$(printf '{}' | "$start" 2>/dev/null)"; st=$?

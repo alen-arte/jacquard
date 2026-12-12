@@ -4,15 +4,16 @@
 # The guard answers "no" for that session only, and tells Claude to park the step.
 # It only ever denies or declines; it never allows anything.
 #
-# Usage: away-guard.sh <on|off|permission|elicitation|pre-bash|session-reset|session-start> <local folder> [HH:MM]
+# Usage: away-guard.sh <on|off|permission|elicitation|active|session-reset> <local folder> [HH:MM]
 #   on [HH:MM]     run by /away (after the OK) and /away-resume, with the block's end time if it has one
 #   off            run by /back and the end of the block
 #   permission     PermissionRequest hook: deny with a park message
 #   elicitation    Elicitation hook: decline
 #   active         exit 0 when this session's Away guard is on (bash-guard.sh asks; the hook input on stdin)
 #   session-reset  run by session-start.sh: a resumed, cleared or forked Away session starts in Present
-#   pre-bash, session-start  the PreToolUse and SessionStart entries of settings made before bash-guard.sh and
-#                  session-start.sh existed: they hand over to those scripts
+#   pre-bash, session-start  retired: the PreToolUse and SessionStart entries of settings made before 0.2.16.
+#                  They run no job and only say what replaced them: pre-bash blocks the Bash call (exit 2, the only
+#                  code that blocks; any other would let it run without bash-guard.sh), session-start tells Claude.
 # The marker <project>/<local folder>/away/.away-active holds the Away session's id and, on its
 # second line, when the guard expires (epoch seconds): the end time plus a margin, or a default
 # when the block has no end time, so a user who comes back without /back is not left with a guard
@@ -20,16 +21,22 @@
 margin=10800           # after the end time: room for the closing reviews, which run after it
 no_end_time=43200      # a block with no end time: 12 h from on
 cmd="$1"; local_dir="$2"; end="$3"
-case "$cmd" in on|off|permission|elicitation|active|session-reset|pre-bash|session-start) ;; *)
-  echo "usage: away-guard.sh <on|off|permission|elicitation|active|session-reset|pre-bash|session-start> <local folder> [HH:MM]" >&2; exit 2 ;; esac
+fix="Run /jacquard-update, or replace that entry in .claude/settings.local.json with the one in the kit's templates/project/claude-settings.local.template.json."
+case "$cmd" in
+  pre-bash) [ -t 0 ] || cat >/dev/null   # the hook input, read to the end so writing it never fails
+    echo "Jacquard: this project's settings run away-guard.sh pre-bash, which is retired: the PreToolUse hook runs bash-guard.sh now, and until it does every Bash call is blocked. Do not retry, and do not edit .claude/settings*.json or the hooks yourself. In Away, park the step. In Present, ask the user to fix it: $fix" >&2
+    exit 2 ;;
+  session-start) [ -t 0 ] || cat >/dev/null
+    echo "Jacquard: this project's settings run away-guard.sh session-start, which is retired: the SessionStart hook runs session-start.sh now, so no session-start job ran (the kit-version reminder, the Away reset). Say so in your first reply and push nothing until it is fixed: $fix"
+    exit 0 ;;
+  on|off|permission|elicitation|active|session-reset) ;;
+  *) echo "usage: away-guard.sh <on|off|permission|elicitation|active|session-reset> <local folder> [HH:MM]" >&2; exit 2 ;;
+esac
 [ -n "$local_dir" ] || { echo "away-guard: missing local folder" >&2; exit 2; }
 [ $# -le 3 ] && { [ -z "$end" ] || [ "$cmd" = on ]; } || { echo "away-guard: only on takes an end time, and nothing after it" >&2; exit 2; }
 case "$end" in ""|[01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]) ;; *) echo "away-guard: end time must be HH:MM (00:00–23:59)" >&2; exit 2 ;; esac
 case "/$local_dir/" in */../*) echo "away-guard: local folder must not contain .." >&2; exit 2 ;; esac
 here="$(dirname "$0")"
-# Projects whose settings still name this script for SessionStart or PreToolUse keep every job of those hooks
-[ "$cmd" = session-start ] && exec sh "$here/session-start.sh" "$local_dir"
-[ "$cmd" = pre-bash ] && exec sh "$here/bash-guard.sh" "$local_dir"
 . "$here/common.sh"
 find_local "$local_dir" || { echo "✗ away-guard: no $local_dir/index.md here or above $(pwd -P), and no CLAUDE_PROJECT_DIR" >&2; exit 1; }
 dir="$local_path/away"
