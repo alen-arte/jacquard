@@ -29,6 +29,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 [ $# = 1 ] && [ -n "$1" ] || { echo "usage: bash-guard.sh <local folder>" >&2; exit 2; }
 local_dir="$1"
+. "$here/common-core.sh"
 . "$here/common.sh"
 # Bytes, not characters: every character the rules look at is ASCII, and an invalid UTF-8 byte must not empty a match
 export LC_ALL=C
@@ -101,7 +102,7 @@ printf '%s\n' "$cmd" | awk -v q="'" 'NR == 1 { ok = ($0 == "git commit -m \"$(ca
 
 case "$cmd" in *"$nl"*) ;; *)
   # The plain push: git push [-u] <remote> <branch>, or <branch>:<branch> with the same name on both sides
-  # (remote_ok, branch_ok: common.sh; an option such as --no-verify is neither)
+  # (remote_ok, branch_ok: common-core.sh; an option such as --no-verify is neither)
   remote=""
   if printf '%s\n' "$cmd" | grep -Eqx 'git push( -u)? [^[:space:]]+ [^[:space:]]+'; then
     set -f; set -- $cmd; shift 2; [ "$1" = -u ] && shift

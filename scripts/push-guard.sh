@@ -21,6 +21,7 @@ set -f
 export LC_ALL=C   # bytes, not characters: names are ASCII, so an accented letter never passes a [A-Za-z] test
 here="$(cd "$(dirname "$0")" && pwd -P)"
 kit="$(cd "$here/.." && pwd -P)"
+. "$here/common-core.sh"
 . "$here/common.sh"
 . "$here/push-guard/stub.sh"
 . "$here/push-guard/state.sh"

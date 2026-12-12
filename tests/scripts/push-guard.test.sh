@@ -82,6 +82,29 @@ agent git push -q origin dev 2>/dev/null && fail "T1 a kit changed after install
 git push -q origin dev 2>/dev/null || fail "T1 your own push is not blocked by a stale stub"
 sc check; [ "$st" != 0 ] || fail "T1 check must fail when the kit changed after install"
 sc install; sc check; [ "$st" = 0 ] || fail "T1 install again pins the new sums"
+# T1b · The stub pins only the core: a change to common.sh that leaves the stub's text alone stops nothing
+printf '# a comment\n' >> "$kc/scripts/common.sh"
+commit_on dev; agent git push -q origin dev 2>/dev/null || fail "T1b a change to common.sh must not stop Claude's push"
+sc check; [ "$st" = 0 ] || fail "T1b check passes after a change to common.sh that leaves the stub's text alone (got: $out)"
+# T1c · A change to the pinned core does stop it
+sc install; printf '\n' >> "$kc/scripts/common-core.sh"
+commit_on dev; agent git push -q origin dev 2>/dev/null && fail "T1c a change to common-core.sh must stop Claude's push"
+git push -q origin dev 2>/dev/null; sc install
+# T1d · The pinned files never load common.sh: with it broken, a free push and a protected push still go through
+cp "$kc/scripts/common.sh" "$tmp/common.bak"; printf 'exit 1\n' > "$kc/scripts/common.sh"
+commit_on dev; agent git push -q origin dev 2>/dev/null || fail "T1d a free push must not need common.sh"
+git switch -q main; commit_on main
+agent "$kc/scripts/protected-push.sh" origin main >/dev/null 2>&1 || fail "T1d protected-push.sh must not need common.sh"
+[ "$(git rev-parse main)" = "$(git --git-dir="$tmp/p1.git" rev-parse main)" ] || fail "T1d the remote's main is the local main"
+cp "$tmp/common.bak" "$kc/scripts/common.sh"
+# T1e · Every script that loads common.sh loads common-core.sh on the line before; the pinned files load only the core
+srcs="$(grep -rl 'common\.sh"' "$kit/scripts")"
+[ "$(printf '%s\n' "$srcs" | grep -c .)" -ge 8 ] || fail "T1e expected the scripts that load common.sh (got: $srcs)"
+for f in $srcs; do
+  awk '/^\. .*\/common\.sh"/ && prev !~ /^\. .*\/common-core\.sh"/ { bad = 1 } { prev = $0 } END { exit bad }' "$f" ||
+    fail "T1e $f loads common.sh without common-core.sh on the line before"
+done
+grep -q 'common\.sh"' "$kit/scripts/push-guard/hook.sh" "$kit/scripts/protected-push.sh" && fail "T1e a pinned file loads common.sh"
 mkdir -p "$HOME/.claude/jacquard/scripts/push-guard"; printf '#!/bin/sh\nexit 0\n' > "$HOME/.claude/jacquard/scripts/push-guard/hook.sh"
 git switch -q main; commit_on main
 agent env HOME="$HOME" git push -q origin main 2>/dev/null && fail "T1 a fake kit under HOME must not be used"

@@ -58,7 +58,7 @@ rm -f "$marker"
 
 # H4 · Each job on its own: when the Away part fails, the reminder still comes, and the hook still succeeds
 copy="$tmp/kitcopy"; mkdir -p "$copy/scripts"
-cp "$kit/CHANGELOG.md" "$copy/"; cp "$kit/scripts/session-start.sh" "$kit/scripts/common.sh" "$kit/scripts/kit-version.sh" "$copy/scripts/"
+cp "$kit/CHANGELOG.md" "$copy/"; cp "$kit/scripts/session-start.sh" "$kit/scripts/common-core.sh" "$kit/scripts/common.sh" "$kit/scripts/kit-version.sh" "$copy/scripts/"
 printf '#!/bin/sh\necho broken >&2\nexit 1\n' > "$copy/scripts/away-guard.sh"; chmod +x "$copy/scripts/"*.sh
 behind
 go "$copy/scripts/session-start.sh" s9 startup

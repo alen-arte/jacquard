@@ -16,7 +16,8 @@
 # Exit 0: backed up, or nothing to back up · 1: refused (nothing pushed) · 2: usage.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-. "$here/common.sh"   # die, plain, capped, local_folder, layer_project, layer_ready, away_active, private_remote; clears GIT_* paths
+. "$here/common-core.sh"   # die, plain, capped, local_folder, away_active; clears GIT_* paths
+. "$here/common.sh"   # layer_project, layer_ready, private_remote
 . "$here/cloud/rule.sh"   # confined, layer_position
 
 [ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }

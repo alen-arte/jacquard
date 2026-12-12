@@ -156,7 +156,7 @@ python3 "$kit/scripts/cloud/settings.py" write "$tmp/ok.json" "$tmp/s.json" demo
 for l in .git .github .claude .husky .vscode .devcontainer .config .cache .Claude .VSCODE .idea .jacquard notes; do
   printf '{"repo":"me/demo","local":"%s","kit":"9.9.9","permissions":{"deny":[],"ask":[]}}' "$l" > "$tmp/l.json"
   py=0; python3 "$kit/scripts/cloud/settings.py" write "$tmp/l.json" "$tmp/l-out.json" demo "$tpl" /srv/box/demo 2>/dev/null || py=1
-  shl=0; (. "$kit/scripts/common.sh"; cloud_local_ok "$l") || shl=1
+  shl=0; (. "$kit/scripts/common-core.sh"; . "$kit/scripts/common.sh"; cloud_local_ok "$l") || shl=1
   [ "$py" = "$shl" ] || fail "U10 settings.py and the shell disagree on $l"
   case "$l" in .jacquard|notes) [ "$py" = 0 ] || fail "U10 $l is a usual local folder" ;; *) [ "$py" = 1 ] || fail "U10 $l is refused" ;; esac
 done
@@ -164,7 +164,7 @@ done
 for d in $odd_folders /srv/box/demo /srv/box/de.mo "/srv/de mo" "/srv/x'y" '/srv/$(id)' /; do
   for l in notes demo jacquard-personal; do
     py=0; python3 "$kit/scripts/cloud/settings.py" folder "$d" "$l" || py=1
-    shl=0; (. "$kit/scripts/common.sh"; cloud_folder_ok "$d" "$l") || shl=1
+    shl=0; (. "$kit/scripts/common-core.sh"; . "$kit/scripts/common.sh"; cloud_folder_ok "$d" "$l") || shl=1
     [ "$py" = "$shl" ] || fail "U10 settings.py and the shell disagree on the project folder $d with $l"
   done
 done

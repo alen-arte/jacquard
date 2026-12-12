@@ -10,11 +10,11 @@ PATH=/usr/bin:/bin
 export PATH
 export LC_ALL=C   # bytes, not characters: names are ASCII, so an accented letter never passes a [A-Za-z] test
 [ -r /proc/self/status ] || { echo "✗ protected-push.sh: this system has no /proc, so the push guard cannot see this script run the push: push it from your terminal" >&2; exit 1; }
-# Only by its real path: a link elsewhere would also load the common.sh beside the link
+# Only by its real path: a link elsewhere would also load the common-core.sh beside the link
 real="$(readlink -f "$0" 2>/dev/null)"
 [ -n "$real" ] && [ "$0" = "$real" ] || { echo "✗ protected-push.sh: run it by its real path${real:+, $real}" >&2; exit 1; }
 here="${real%/*}"
-. "$here/common.sh"
+. "$here/common-core.sh"   # pinned like this file; never common.sh, which is not
 # Nothing inherited may change what git or a shell does: every GIT_*, husky's switch, shell start files, the loader,
 # and where git finds the user's own settings (HOME from the system, never from the command)
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p; s/^\(LD_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done

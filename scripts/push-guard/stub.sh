@@ -1,9 +1,11 @@
 # Jacquard push guard, sourced by push-guard.sh: what the pre-push stub says and where it goes. One definition for
-# install (writes it) and check (compares the installed one with what install would write now). Needs common.sh,
-# run from the repo's top folder with local_dir set (local_folder).
+# install (writes it) and check (compares the installed one with what install would write now). Needs common-core.sh
+# and common.sh, run from the repo's top folder with local_dir set (local_folder).
 
-# The kit's files the stub pins: what authorizes a push. A change to any stops Claude's pushes until install runs again.
-pinned="scripts/push-guard/hook.sh scripts/protected-push.sh scripts/common.sh"
+# The kit's files the stub pins: what authorizes a push, and the one file they load (common-core.sh; never common.sh,
+# so a change there stops nothing unless it changes the stub's own text). A change to any pinned file stops Claude's
+# pushes until install runs again.
+pinned="scripts/push-guard/hook.sh scripts/protected-push.sh scripts/common-core.sh"
 
 # line_values <label pattern> <label>: sets vals to the names in backticks on project.md › Git's first line labelled
 # "- **<label>**" or "- **<label>:**", after the label, its parenthesis right after it and the first ":" past that; so

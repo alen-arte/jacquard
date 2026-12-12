@@ -26,7 +26,8 @@
 # Exit 0 done · 1 refused · 2 usage · 3 stopped: files that run arrived, or a .gitignore stops ignoring files. Needs git, gh, python3 and iconv.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
-. "$here/common.sh"   # die, cloud_remote, remote_ok, local_folder, layer_project, away_active; its parts use more
+. "$here/common-core.sh"   # die, remote_ok, local_folder, away_active
+. "$here/common.sh"   # cloud_remote, layer_project; its parts use more of both
 usage() { echo "usage: cloud.sh status | bring [--layer <branch> | <branch>] | accept-runs <branch> <tip> | setup | setup-script [<project>]" >&2; exit 2; }
 [ "${CLAUDE_CODE_REMOTE:-}" != true ] || die "cloud.sh runs on the computer only: in a cloud session, push your claude/… branch and back up the layer with personal-sync.sh"
 for t in python3 iconv; do command -v "$t" >/dev/null || die "$t is missing: nothing done"; done

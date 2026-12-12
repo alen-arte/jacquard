@@ -11,6 +11,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 [ $# = 1 ] && [ -n "$1" ] || { echo "usage: session-start.sh <local folder>" >&2; exit 2; }
 local_dir="$1"
+. "$here/common-core.sh"
 . "$here/common.sh"
 input="$(cat)"
 src="$(field source)"

@@ -11,7 +11,7 @@
 set -f
 export LC_ALL=C   # bytes, not characters: names are ASCII, so an accented letter never passes a [A-Za-z] test
 here="$(cd "$(dirname "$0")" && pwd -P)"
-. "$here/../common.sh"
+. "$here/../common-core.sh"   # pinned like this file; never common.sh, which is not
 refuse() { echo "✗ Jacquard push guard: $1 Push refused." >&2; exit 1; }
 remote="$1"
 away_active "$JQ_LOCAL" && refuse "Away is on: Away never pushes."

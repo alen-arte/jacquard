@@ -1,6 +1,6 @@
 # Jacquard cloud sync, sourced by cloud.sh and by personal-sync.sh: the one rule for what may come from the cloud into
 # the personal layer, what is named before it does, and where the layer's main stands against its remote's
-# (layer_position, crossed). Needs common.sh and iconv.
+# (layer_position, crossed). Needs common-core.sh, common.sh (project_ok) and iconv.
 tab="$(printf '\t')"
 
 # doc_problem <name inside a project folder>: why that name may not come from the cloud, or nothing.

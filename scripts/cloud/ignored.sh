@@ -5,7 +5,7 @@
 # one way to ask git in a stand-in. What cannot be checked goes to $tmpd/unchecked; no_unchecked refuses it (never
 # accepted). State lives in $tmpd files, not variables: callers run these in $(...) and pipes; the one variable, _ic,
 # is set by sim_now, which no_overwrite (the first check of every bring) runs in the caller's shell, before sim_then
-# and unignores. Needs common.sh (plain, capped, lower), rule.sh (tab, crossed) and cloud.sh's tmpd.
+# and unignores. Needs common-core.sh (plain, capped, lower), rule.sh (tab, crossed) and cloud.sh's tmpd.
 
 # fold_case: lower case when this repo ignores case ($_ic, set by sim_now), so a .GitIgnore or a Sub/ folder is where
 # a disk that ignores case puts it

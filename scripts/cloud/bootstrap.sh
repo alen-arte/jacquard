@@ -8,6 +8,7 @@
 # Usage: bootstrap.sh <local folder> <project> <project folder>   (the hook input on stdin, passed on)
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] || exit 0
 here="$(cd "$(dirname "$0")/.." && pwd)"
+. "$here/common-core.sh"
 . "$here/common.sh"
 l="${1:-}"; n="${2:-}"; repo="${3:-}"
 session="${CLAUDE_PROJECT_DIR:-}"

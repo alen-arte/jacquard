@@ -8,6 +8,7 @@
 # a project's is the first x.y.z after "Kit version:" in its index.md (bold marks and a leading v allowed).
 # Only digits and dots from index.md ever reach the output. Exit 0, or 2 on a usage error.
 here="$(cd "$(dirname "$0")/.." && pwd)"
+. "$here/scripts/common-core.sh"
 . "$here/scripts/common.sh"   # kit_version
 die() { echo "kit-version: $1" >&2; exit 2; }
 

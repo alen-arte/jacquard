@@ -15,7 +15,7 @@ import json, re, sys
 
 PROJECT = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 LOCAL = re.compile(r"[A-Za-z0-9._-]+\Z")
-TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer", ".config", ".cache"}  # common.sh › local_ok
+TOOL_DIRS = {".git", ".github", ".claude", ".husky", ".vscode", ".devcontainer", ".config", ".cache"}  # common-core.sh › local_ok
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 KIT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 # the attached repo's folder, put in the session start's command as it is: a full path of plain parts, none
@@ -125,7 +125,7 @@ def write(src, dst, project, template, folder):
     ask = p["ask"] + perms.get("ask", [])
     p["deny"] = list(dict.fromkeys(p["deny"] + FIXED_DENY + [r for r in ask if PROTECTED in r] + perms.get("deny", [])))
     p["ask"] = list(dict.fromkeys([r for r in ask if PROTECTED not in r] + FIXED_ASK))
-    t.setdefault("env", {})["JACQUARD_LOCAL_DIR"] = local   # common.sh › local_folder: no CLAUDE.local.md there
+    t.setdefault("env", {})["JACQUARD_LOCAL_DIR"] = local   # common-core.sh › local_folder: no CLAUDE.local.md there
     t["hooks"]["SessionStart"] = [{"hooks": [{"type": "command", "timeout": 20,
         "command": f"sh \"$HOME/.claude/jacquard/scripts/cloud/bootstrap.sh\" '{local}' '{project}' '{folder}'"}]}]
     with open(dst, "w") as f:
