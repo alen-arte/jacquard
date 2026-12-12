@@ -1,5 +1,6 @@
 # Part of privacy-check.sh, sourced: gathers what would be published, as labelled lines in $out, one function per
-# mode (collect_files, collect_staged, collect_objects); each sets what (the summary's count). Needs read.sh.
+# mode (collect_files, collect_staged, collect_objects); each sets what (the summary's count). Needs read.sh; reads
+# $ids (objects mode); LICENSE's copyright lines go to $tmp/copyright. The files it shares: privacy-check.sh, "State".
 
 # Added lines of a patch, labelled: only inside hunks, so a line whose text starts with "++ " is kept.
 # The top-level LICENSE's added copyright lines go to the copyright stream (exempt from terms only).
@@ -45,6 +46,7 @@ emit_commit() { # commit id
 
 # Files in the working tree: tracked plus untracked-not-ignored (outside git, every file but .git's).
 collect_files() {
+  local listed scanned f
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git ls-files -z --cached --others --exclude-standard > "$tmp/list" || fail "cannot list files"
   else
@@ -69,7 +71,7 @@ collect_staged() {
 }
 # What would be published: each object id in $ids, a commit or a tag.
 collect_objects() {
-  n=0
+  local n=0 id
   for id in $ids; do
     case "$(git cat-file -t "$id" 2>/dev/null)" in
       commit) emit_commit "$id" ;;

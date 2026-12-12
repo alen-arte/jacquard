@@ -13,7 +13,7 @@ g() { (cd "$r" && git "$@"); }
 newrepo() { n=$((n + 1)); r="$tmp/r$n"; mkdir -p "$r" && git init -q "$r" && echo "clean text" > "$r/README.md"; }
 files() { "$check" "$r" >/dev/null 2>&1; echo $?; }
 staged() { g add -A && "$check" --staged "$r" >/dev/null 2>&1; echo $?; }
-b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+. "$here/privacy-check-lib.sh"   # b64
 utf16le() { printf '%s' "$1" | iconv -f UTF-8 -t UTF-16LE; }
 
 # Plain text: baseline

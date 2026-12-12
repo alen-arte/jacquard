@@ -55,8 +55,10 @@ here="$(cd -P "$(dirname "$self")" 2>/dev/null && pwd)/privacy-check" || fail "c
 for part in read collect match; do
   [ -r "$here/$part.sh" ] && . "$here/$part.sh" || fail "cannot load $here/$part.sh"
 done
-for fn in label inspect latin_runs unreadable decode_base64 added emit_file emit_blobs emit_commit collect_files \
-          collect_staged collect_objects setup_fold load_terms finding match_all; do
+# Every function the parts define, top level (a test keeps this list complete).
+entry_points="label inspect latin_runs unreadable decode_base64 added emit_file emit_blobs emit_commit collect_files
+  collect_staged collect_objects setup_fold load_terms finding scan_stream pattern_lines match_all"
+for fn in $entry_points; do
   declare -F "$fn" >/dev/null || fail "a part of the check is incomplete ($fn is missing)"
 done
 
@@ -68,7 +70,15 @@ trap 'rm -rf "$tmp"' EXIT
 setup_fold
 load_terms
 
-# One stream of labelled lines with everything that would be published, and the side streams it splits into.
+# State. The parts share these files in $tmp (written by → read by):
+#   stream ($out)        collect, read → decode_base64, match_all: everything that would be published, labelled
+#   unreadable           read, decode_base64 → match_all: what cannot be checked
+#   copyright            collect → match_all: LICENSE's holder lines (patterns only)
+#   binlong, binstream   read → match_all: readable runs inside reviewed binaries (long: all; short: longer terms)
+#   decoded              decode_base64 → match_all: text found in base64
+#   terms, terms.f, allow, binok   load_terms → match_all, read (binok): the terms file, parsed
+# and these globals: what (collect → summary), nterms (load_terms → summary), found (match_all → exit), blob_rev
+# (collect, its own). Any other $tmp file is scratch inside one function.
 out="$tmp/stream"; : > "$out"
 : > "$tmp/unreadable"; : > "$tmp/copyright"; : > "$tmp/binstream"; : > "$tmp/binlong"
 "collect_$mode"

@@ -1,6 +1,7 @@
 # Part of privacy-check.sh, sourced: reads content as text. A file or blob becomes labelled lines in $out; what
 # cannot be read goes to $tmp/unreadable; readable runs inside a reviewed binary go to $tmp/binlong and $tmp/binstream.
-# Needs the caller's fail, tmp, out and thresholds (bin_run_min, bin_pattern_run_min), and its binok list.
+# decode_base64 adds $tmp/decoded. Needs the caller's fail, tmp, out and thresholds (bin_run_min, bin_pattern_run_min),
+# and $tmp/binok from load_terms (match.sh). The files it shares: privacy-check.sh, "State".
 
 # Prefix every line with a label, safely for any file name. Byte-wise tools run with LC_ALL=C (BSD tr and
 # awk stop at invalid UTF-8 under a UTF-8 locale).

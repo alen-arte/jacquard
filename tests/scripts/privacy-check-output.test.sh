@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests for scripts/privacy-check.sh: the exact report, and how the script finds its parts.
+# Tests for scripts/privacy-check.sh: the exact report in each mode, and how the script loads its parts.
 # Run from anywhere: tests/scripts/privacy-check-output.test.sh. Exits 0 when every case passes.
 . "$(dirname "$0")/lib.sh"
-check="$kit/scripts/privacy-check.sh"
+. "$here/privacy-check-lib.sh"   # b64
+check="$kit/scripts/privacy-check.sh"; script="$check"   # sc and has (lib.sh) run $script
 [ -x "$check" ] || { echo "✗ $check missing or not executable"; exit 1; }
 h=home; at=@; w=wsl
-b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 
 # One repo with a finding in every stream: plain text, base64, LICENSE's copyright line, an unreadable file,
 # and a listed binary with a long run (patterns and terms) and short runs (longer terms only, no patterns).
@@ -62,40 +62,46 @@ same() { # <case> <expected> <actual>: on a difference, shows it
 }
 
 # Files mode: every block, in order; a pattern lists the main lines first and LICENSE's copyright line last
-out="$("$check" "$r" 2>&1)"; st=$?
-[ "$st" = 1 ] || fail "R33-1 the fixture must fail (exit 1, got $st)"
+sc "$r"; [ "$st" = 1 ] || fail "R33-1 the fixture must fail (exit 1, got $st)"
 same "R33-1b" "$(expected files)" "$out"
 # Staged mode: the same findings, labelled as staged (the LICENSE line keeps its own label there)
 (cd "$r" && git add -A)
-out="$("$check" --staged "$r" 2>&1)"; st=$?
-[ "$st" = 1 ] || fail "R33-2 the staged fixture must fail (exit 1, got $st)"
+sc --staged "$r"; [ "$st" = 1 ] || fail "R33-2 the staged fixture must fail (exit 1, got $st)"
 same "R33-2b" "$(expected staged)" "$out"
+# Objects mode, what the hook runs before publishing: labelled by commit, with the note about later commits
+(cd "$r" && git commit -q -m fixture && git rev-parse HEAD) > "$tmp/ids"; sha=$(cat "$tmp/ids")
+sc --objects "$r" < "$tmp/ids"; [ "$st" = 1 ] || fail "R33-2c the committed fixture must fail (exit 1, got $st)"
+same "R33-2d" "$(expected staged | sed "s|staged: |commit $sha: |g"
+  echo "A later commit that deletes them is not enough: the earlier commit still publishes them.")" "$out"
 
 # A term that does not fold to ASCII is also matched as written
 printf 'Иван\n' >> "$JACQUARD_PRIVACY_TERMS"; echo "от Иван" > "$r/e.md"
-out="$("$check" "$r" 2>&1)"
-printf '%s\n' "$out" | grep -q '^✗ term #4$' || fail "R33-3 a non-Latin term must be reported"
-printf '%s\n' "$out" | grep -q 'e\.md: от Иван' || fail "R33-3b the line must be shown as written"
+sc "$r"
+has '^✗ term #4$' || fail "R33-3 a non-Latin term must be reported"
+has 'e\.md: от Иван' || fail "R33-3b the line must be shown as written"
 rm "$r/e.md"
 
 # Each pattern match is judged on its own: an example address passes, and does not hide a real one beside it
 printf 'Muñoz\nsecretterm\n' > "$JACQUARD_PRIVACY_TERMS"
 e="$tmp/e"; mkdir -p "$e" && git init -q "$e"
 echo "write to x${at}example.com or noreply${at}anthropic.com" > "$e/a.md"
-"$check" "$e" >/dev/null 2>&1; [ $? = 0 ] || fail "R33-6 example and no-reply addresses must pass"
+sc "$e"; [ "$st" = 0 ] || fail "R33-6 example and no-reply addresses must pass"
 echo "write to x${at}example.com and someone${at}real-domain.net" > "$e/b.md"
-out="$("$check" "$e" 2>&1)"; st=$?
-[ "$st" = 1 ] || fail "R33-6b a real address beside an example one must be found"
-printf '%s\n' "$out" | grep -q -x "    b.md: write to x${at}example.com and someone${at}real-domain.net" || fail "R33-6c its line must be shown"
+sc "$e"; [ "$st" = 1 ] || fail "R33-6b a real address beside an example one must be found"
+has "^    b\.md: write to x${at}example\.com and someone${at}real-domain\.net$" || fail "R33-6c its line must be shown"
+# A pattern found on very many lines (their numbers would not fit in one command argument) is still reported
+m="$tmp/m"; mkdir -p "$m" && git init -q "$m"
+LC_ALL=C awk -v at="$at" 'BEGIN { for (i = 0; i < 40000; i++) print "row " i " someone" at "real-domain.net" }' > "$m/contacts.csv"
+sc "$m"; [ "$st" = 1 ] || fail "R33-8 an address on 40000 lines must be found (exit 1, got $st)"
 # An allowed identity ("!Name <email>") is replaced before matching; another term on the same line is still found
 printf '!Secretterm Dev <dev%sexample.org>\n' "$at" >> "$JACQUARD_PRIVACY_TERMS"
 a="$tmp/a"; mkdir -p "$a" && git init -q "$a"
 echo "author: Secretterm Dev <dev${at}example.org>" > "$a/a.md"
-"$check" "$a" >/dev/null 2>&1; [ $? = 0 ] || fail "R33-7 an allowed identity must pass"
+sc "$a"; [ "$st" = 0 ] || fail "R33-7 an allowed identity must pass"
 echo "author: Secretterm Dev <dev${at}example.org>, reviewed by Muñoz" > "$a/a.md"
-out="$("$check" "$a" 2>&1)"
-printf '%s\n' "$out" | grep -q -x '✗ term #1' || fail "R33-7b another term beside an allowed identity must be found"
-printf '%s\n' "$out" | grep -q '✗ term #2' && fail "R33-7c the allowed identity's own term must not be reported"
+sc "$a"
+has '^✗ term #1$' || fail "R33-7b another term beside an allowed identity must be found"
+has '^✗ term #2$' && fail "R33-7c the allowed identity's own term must not be reported"
 printf 'Muñoz\nsecretterm\nAna\n' > "$JACQUARD_PRIVACY_TERMS"
 printf '=%s i.png\n' "$(cd "$r" && git hash-object -- i.png)" >> "$JACQUARD_PRIVACY_TERMS"
 
@@ -105,15 +111,15 @@ ln -s "$check" "$tmp/link.sh"
 c="$tmp/clean"; mkdir -p "$c" && git init -q "$c" && echo "clean" > "$c/a.md"
 "$tmp/link.sh" "$c" >/dev/null 2>&1; [ $? = 0 ] || fail "R33-4b run through a link, a clean repo must pass"
 
-# A missing or unreadable part stops the check: nothing was checked (exit 2), never a pass
-for m in read.sh collect.sh match.sh; do
+# A missing, empty or unreadable part stops the check: nothing was checked (exit 2), never a pass
+for p in read.sh collect.sh match.sh; do
   rm -rf "$tmp/kit"; mkdir -p "$tmp/kit" && cp -R "$kit/scripts" "$tmp/kit/"
-  rm -f "$tmp/kit/scripts/privacy-check/$m"
+  rm -f "$tmp/kit/scripts/privacy-check/$p"
   "$tmp/kit/scripts/privacy-check.sh" "$c" >/dev/null 2>&1; s=$?
-  [ "$s" = 2 ] || fail "R33-5 without privacy-check/$m the check must stop with 2 (got $s)"
-  printf "" > "$tmp/kit/scripts/privacy-check/$m" 2>/dev/null
+  [ "$s" = 2 ] || fail "R33-5 without privacy-check/$p the check must stop with 2 (got $s)"
+  printf "" > "$tmp/kit/scripts/privacy-check/$p" 2>/dev/null
   "$tmp/kit/scripts/privacy-check.sh" "$c" >/dev/null 2>&1; s=$?
-  [ "$s" = 2 ] || fail "R33-5c with privacy-check/$m empty the check must stop with 2 (got $s)"
+  [ "$s" = 2 ] || fail "R33-5c with privacy-check/$p empty the check must stop with 2 (got $s)"
 done
 rm -rf "$tmp/kit"; mkdir -p "$tmp/kit" && cp -R "$kit/scripts" "$tmp/kit/"
 if [ -f "$tmp/kit/scripts/privacy-check/read.sh" ]; then
@@ -123,5 +129,12 @@ if [ -f "$tmp/kit/scripts/privacy-check/read.sh" ]; then
 else
   fail "R33-5b privacy-check/read.sh is missing"
 fi
+# Every function a part defines is in the orchestrator's entry_points, so a part cut short never passes unnoticed
+listed=" $(sed -n '/^entry_points="/,/"$/p' "$check" | sed -e 's/^entry_points="//' -e 's/"$//' | tr '\n' ' ') "
+for f in "$kit"/scripts/privacy-check/*.sh; do
+  for fn in $(sed -n 's/^\([a-z_][a-z0-9_]*\)() {.*/\1/p' "$f"); do
+    case "$listed" in *" $fn "*) ;; *) fail "R33-9 $fn ($(basename "$f")) is missing from entry_points" ;; esac
+  done
+done
 
 finish "privacy-check-output"
