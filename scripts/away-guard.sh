@@ -21,13 +21,13 @@
 margin=10800           # after the end time: room for the closing reviews, which run after it
 no_end_time=43200      # a block with no end time: 12 h from on
 cmd="$1"; local_dir="$2"; end="$3"
-fix="Run /jacquard-update, or replace that entry in .claude/settings.local.json with the one in the kit's templates/project/claude-settings.local.template.json."
+fix="Do not edit .claude/settings*.json or the hooks yourself, except in /jacquard-update with the user's yes. The fix: the user runs /jacquard-update, or replaces that entry in .claude/settings.local.json with the one in the kit's templates/project/claude-settings.local.template.json."
 case "$cmd" in
   pre-bash) [ -t 0 ] || cat >/dev/null   # the hook input, read to the end so writing it never fails
-    echo "Jacquard: this project's settings run away-guard.sh pre-bash, which is retired: the PreToolUse hook runs bash-guard.sh now, and until it does every Bash call is blocked. Do not retry, and do not edit .claude/settings*.json or the hooks yourself. In Away, park the step. In Present, ask the user to fix it: $fix" >&2
+    echo "Jacquard: this project's settings run away-guard.sh pre-bash, which is retired: the PreToolUse hook runs bash-guard.sh now, and until it does every Bash call is blocked. Do not retry, and do not run the command another way. In Away, park the step. In Present, ask the user to fix it. $fix" >&2
     exit 2 ;;
   session-start) [ -t 0 ] || cat >/dev/null
-    echo "Jacquard: this project's settings run away-guard.sh session-start, which is retired: the SessionStart hook runs session-start.sh now, so no session-start job ran (the kit-version reminder, the Away reset). Say so in your first reply and push nothing until it is fixed: $fix"
+    echo "Jacquard: this project's settings run away-guard.sh session-start, which is retired: the SessionStart hook runs session-start.sh now, so no session-start job ran (the check that this session marks itself as Claude, which the push guard relies on; the Away reset; the kit-version reminder). Say so in your first reply, offer the user /jacquard-update, and push nothing until it is fixed. $fix"
     exit 0 ;;
   on|off|permission|elicitation|active|session-reset) ;;
   *) echo "usage: away-guard.sh <on|off|permission|elicitation|active|session-reset> <local folder> [HH:MM]" >&2; exit 2 ;;

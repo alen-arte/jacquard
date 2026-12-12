@@ -73,7 +73,7 @@ out="$(printf '{"session_id":"s1","source":"resume"}' | "$guard" session-start .
 [ "$st" = 0 ] || fail "H5 the retired entry exits 0, so its message is context (got $st)"
 [ -e "$marker" ] || fail "H5 the retired entry runs no job: the marker stays"
 case "$out" in "$reminder"*) fail "H5 the retired entry runs no job: no version reminder (got: $out)";; esac
-for w in session-start.sh /jacquard-update 'first reply' 'push nothing'; do
+for w in session-start.sh /jacquard-update 'first reply' 'push nothing' 'marks itself as Claude' 'Do not edit'; do
   case "$out" in *"$w"*) ;; *) fail "H5 the message must say '$w' (got: $out)";; esac
 done
 [ "$(printf '%s\n' "$out" | grep -c .)" = 1 ] || fail "H5 one line of context (got: $out)"
