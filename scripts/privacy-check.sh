@@ -78,7 +78,8 @@ load_terms
 #   decoded              decode_base64 → match_all: text found in base64
 #   terms, terms.f, allow, binok   load_terms → match_all, read (binok): the terms file, parsed
 # and these globals: what (collect → summary), nterms (load_terms → summary), found (match_all → exit), blob_rev
-# (collect, its own). Any other $tmp file is scratch inside one function.
+# (collect, its own). match.sh also shares kept.*, scan.* and lines among its own functions; any other $tmp file is
+# scratch inside one function.
 out="$tmp/stream"; : > "$out"
 : > "$tmp/unreadable"; : > "$tmp/copyright"; : > "$tmp/binstream"; : > "$tmp/binlong"
 "collect_$mode"
