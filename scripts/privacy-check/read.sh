@@ -10,7 +10,7 @@ label() { LC_ALL=C L="$1" awk '{print ENVIRON["L"] $0}'; }
 # With "blob", UTF-8 text is skipped: the patch already holds it; "whole" (a blob git calls binary, left
 # out of the patch) is read whole. Kind "" is a working-tree file.
 inspect() { # source file, label, "" or blob or whole, [path in the repo]
-  local src="$1" lbl="$2" kind="${3:-}" path="${4:-}" magic from=""
+  local src="$1" lbl="$2" kind="${3:-}" path="${4:-}" magic nuls from=""
   magic=$(od -An -tx1 -N6 "$src" | tr -d ' \n') || fail "cannot read $lbl"
   case "$magic" in 1f8b*|504b0304*|504b0506*|504b0708*|425a68*|fd377a585a00*|28b52ffd*|377abcaf271c*)
     printf '%s\n' "$lbl" >> "$tmp/unreadable"; return ;; esac # compressed: never allowed, nothing can read inside
@@ -23,7 +23,7 @@ inspect() { # source file, label, "" or blob or whole, [path in the repo]
       [ "$kind" = blob ] || iconv -c -f UTF-8 -t UTF-8 < "$src" 2>/dev/null | label "$lbl: " >> "$out"
       label "$lbl: " < "$tmp/conv" >> "$out"
     else
-      unreadable
+      unreadable "$src" "$lbl" "$kind" "$path"
     fi
     return
   fi
@@ -37,7 +37,7 @@ inspect() { # source file, label, "" or blob or whole, [path in the repo]
      && [ "$(LC_ALL=C tr -d '\t\n\r' < "$tmp/conv" | LC_ALL=C tr -cd '\000-\037' | head -c 1 | wc -c)" -eq 0 ]; then
     label "$lbl: " < "$tmp/conv" >> "$out"
   else
-    unreadable
+    unreadable "$src" "$lbl" "$kind" "$path"
   fi
 }
 # Runs of bin_run_min+ bytes of readable Latin text in bytes that are mostly not text: printable ASCII, tab, and
@@ -52,8 +52,10 @@ latin_runs() { LC_ALL=C tr -c '\040-\176\t\200-\277\302-\305' '\n' | LC_ALL=C aw
     else { if (start && i - start >= min) print substr($0, start, i - start); start = 0; i++ }
   }
   if (start && n + 1 - start >= min) print substr($0, start, n + 1 - start) }'; }
-unreadable() { # uses inspect's src, lbl, kind and path
-  local id
+# unreadable: content inspect cannot read as text is listed in $tmp/unreadable, unless it is a reviewed binary
+# (its "=<id> <path>" line matches): then only its readable runs are kept, for matching.
+unreadable() { # source file, label, "" or blob or whole, [path in the repo]
+  local src="$1" lbl="$2" kind="${3:-}" path="${4:-}" id enc
   # The id of the content as git stores it: a blob is already stored; a working-tree file gets its filters
   if [ -n "$kind" ]; then id=$(git hash-object --no-filters -- "$src" 2>/dev/null); else id=$(git hash-object -- "$src" 2>/dev/null); fi
   case "$path" in *"

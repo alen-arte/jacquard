@@ -47,24 +47,34 @@ patterns=(
 )
 # finding <title> <lines>: one block of the report (its first 20 lines, each cut at 300 characters).
 finding() { echo "✗ $1"; printf '%s\n' "$2" | head -20 | cut -c1-300 | sed 's/^/    /'; found=1; }
-# match_all: every finding, unreadable content first, then terms, then patterns; sets found (0 or 1).
-match_all() {
-  # Readable text from allowed binaries goes last: long runs, then short ones. From short_from on (by line number,
-  # so no file name imitates them) patterns are skipped and only terms of bin_term_min+ characters are looked for.
-  cat "$out" "$tmp/decoded" "$tmp/binlong" "$tmp/binstream" > "$tmp/kept"
-  nkept=$(( $(wc -l < "$tmp/kept") )); short_from=$(( nkept - $(wc -l < "$tmp/binstream") + 1 ))
-  # Fold (LICENSE's copyright lines at the end, for patterns only); replace allowed texts with a marker without letters.
-  cat "$tmp/kept" "$tmp/copyright" | fold > "$tmp/folded0"
-  [ "$(( $(wc -l < "$tmp/kept") + $(wc -l < "$tmp/copyright") ))" -eq "$(( $(wc -l < "$tmp/folded0") ))" ] || fail "folding lost lines"
+# scan_stream <name>: folds $tmp/kept.<name> into $tmp/scan.<name>, allowed identities replaced by a marker without
+# letters. Runs in the caller's shell, so a lost line stops the check.
+scan_stream() {
+  fold < "$tmp/kept.$1" > "$tmp/folded.$1"
+  [ "$(( $(wc -l < "$tmp/kept.$1") ))" -eq "$(( $(wc -l < "$tmp/folded.$1") ))" ] || fail "folding lost lines"
   awk -v allowfile="$tmp/allow" '
     BEGIN { while ((getline a < allowfile) > 0) if (a != "") allow[++n] = tolower(a) }
     { line = $0; low = tolower(line)
       for (i = 1; i <= n; i++) while ((p = index(low, allow[i])) > 0) {
         line = substr(line, 1, p-1) "<=>" substr(line, p + length(allow[i])); low = tolower(line) }
-      print line }' "$tmp/folded0" > "$tmp/scan" || fail "cannot apply allow lines"
-  head -n "$(( short_from - 1 ))" "$tmp/scan" > "$tmp/folded"
-  head -n "$nkept" "$tmp/scan" | tail -n +"$short_from" > "$tmp/folded.bin" # empty when no short binary runs
-  head -n "$(( short_from - 1 ))" "$tmp/kept" > "$tmp/kept.main"; cp "$tmp/binstream" "$tmp/kept.bin"
+      print line }' "$tmp/folded.$1" > "$tmp/scan.$1" || fail "cannot apply allow lines"
+}
+# pattern_lines <pattern> <file>: the file's lines with a match, in one pass. Each match is judged on its own, so an
+# allowed example next to a real value does not hide it.
+pattern_lines() {
+  local nums
+  nums=$(grep -a -n -o -i -E -- "$1" "$2" \
+    | grep -a -v -i -E ':[^:]*[@.]example\.(com|org)$|:noreply@anthropic\.com$' | cut -d: -f1 | sort -un | tr '\n' ' ')
+  [ -n "$nums" ] && awk -v want=" $nums" 'index(want, " " FNR " ")' "$2"
+}
+# match_all: every finding, unreadable content first, then terms, then patterns; sets found (0 or 1). Three streams,
+# each in its own file: main (what is published, its decoded base64 and the long runs inside allowed binaries) gets
+# every term and the patterns; bin (the short runs inside allowed binaries) only terms of bin_term_min+ characters;
+# copyright (the top-level LICENSE's holder lines) only the patterns.
+match_all() {
+  cat "$out" "$tmp/decoded" "$tmp/binlong" > "$tmp/kept.main"
+  cp "$tmp/binstream" "$tmp/kept.bin"; cp "$tmp/copyright" "$tmp/kept.copyright"
+  scan_stream main; scan_stream bin; scan_stream copyright
 
   found=0
   [ -s "$tmp/unreadable" ] && finding "cannot be checked (binary, compressed or unknown encoding): remove it or publish it another way.
@@ -84,18 +94,14 @@ match_all() {
     w=""; [ "${#orig}" -le "$short_term_max" ] && case "$orig" in [[:alnum:]]*[[:alnum:]]|[[:alnum:]]) w=-w ;; esac
     # Short readable runs inside allowed binaries: longer terms only.
     bin=""; [ "${#orig}" -ge "$bin_term_min" ] && bin=.bin
-    hits=$(grep -a -h -i $w -F -- "$term" "$tmp/folded" ${bin:+"$tmp/folded.bin"})
+    hits=$(grep -a -h -i $w -F -- "$term" "$tmp/scan.main" ${bin:+"$tmp/scan.bin"})
     # Terms that do not fold cleanly (non-Latin scripts) are also matched as written.
     case "$term" in *'?'*) hits="$hits$(grep -a -h -i $w -F -- "$orig" "$tmp/kept.main" ${bin:+"$tmp/kept.bin"})" ;; esac
     [ -n "$hits" ] && finding "term #$i" "$hits"
   done < "$tmp/terms.f"
 
   for p in "${patterns[@]}"; do
-    # Each match is judged on its own, so an allowed example next to a real value does not hide it.
-    lines=$(grep -a -n -o -i -E -- "$p" "$tmp/scan" \
-      | grep -a -v -i -E ':[^:]*[@.]example\.(com|org)$|:noreply@anthropic\.com$' | cut -d: -f1 | sort -un \
-      | awk -v a="$short_from" -v b="$nkept" '$1 < a || $1 > b')
-    [ -z "$lines" ] && continue
-    finding "pattern: $p" "$(for l in $lines; do sed -n "${l}p" "$tmp/scan"; done)"
+    lines=$(pattern_lines "$p" "$tmp/scan.main"; pattern_lines "$p" "$tmp/scan.copyright")
+    [ -z "$lines" ] || finding "pattern: $p" "$lines"
   done
 }
