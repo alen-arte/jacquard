@@ -1,7 +1,8 @@
 # Jacquard: the core of the shared helpers, the part the push guard pins with its sum (push-guard/stub.sh › pinned).
 # Exactly what the pinned files (push-guard/hook.sh, protected-push.sh) load, and nothing they do not need: a change
-# here stops Claude's pushes in every project until /jacquard-update, a change to common.sh does not. Loaded first by
-# every script, then common.sh by those that need more. Sourced, never run; loads nothing itself.
+# here stops Claude's pushes in every project until /jacquard-update; a change to common.sh does not, unless it changes
+# the stub's text (common.sh says which). Loaded alone by the pinned files, and right before common.sh by every script
+# that loads that. Sourced, never run; loads nothing itself.
 
 # git must act on the repos these scripts name, never on one an inherited environment points to
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \

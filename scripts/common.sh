@@ -1,7 +1,10 @@
-# Jacquard: helpers shared by the scripts that run from a project repo (cloud.sh, personal-sync.sh, kit-version.sh,
-# push-guard.sh) and by its hooks (away-guard.sh, session-start.sh, bash-guard.sh). Sourced, never run, always right
-# after common-core.sh, which holds the part the push guard pins; nothing here is pinned.
-[ "$(command -v away_active)" = away_active ] || { echo "✗ common.sh needs common-core.sh loaded first" >&2; exit 1; }
+# Jacquard: helpers shared by the kit's scripts and hooks, beyond the core. Sourced, never run, always right after
+# common-core.sh, which holds the part the push guard pins; every script but the two pinned ones loads both (test
+# T1e finds them). Nothing here is pinned, so a change here never stops Claude's pushes by the stub's sums; one to what
+# shapes the stub's text (claude_markers, main_branch) makes push-guard.sh check ask for a reinstall, as it should.
+# The core is loaded: away_active stands for it, as a function (a program of that name on PATH does not count). Exit 2:
+# a refusal for the scripts, and the one exit a hook's caller blocks on (1 would fall back to the permission rules).
+[ "$(command -v away_active)" = away_active ] || { echo "✗ common.sh needs common-core.sh loaded first" >&2; exit 2; }
 
 # cloud_local_ok <name>: a local folder a cloud session may link: local_ok, and no leading dot but .jacquard's (the
 # cloud's settings take it from a file a session could rewrite). Its twin is cloud/settings.py › local_ok.

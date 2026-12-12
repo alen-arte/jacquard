@@ -94,14 +94,19 @@ git push -q origin dev 2>/dev/null; sc install
 cp "$kc/scripts/common.sh" "$tmp/common.bak"; printf 'exit 1\n' > "$kc/scripts/common.sh"
 commit_on dev; agent git push -q origin dev 2>/dev/null || fail "T1d a free push must not need common.sh"
 git switch -q main; commit_on main
-agent "$kc/scripts/protected-push.sh" origin main >/dev/null 2>&1 || fail "T1d protected-push.sh must not need common.sh"
+pp="$(agent "$kc/scripts/protected-push.sh" origin main 2>&1)" || fail "T1d protected-push.sh must not need common.sh"
 [ "$(git rev-parse main)" = "$(git --git-dir="$tmp/p1.git" rev-parse main)" ] || fail "T1d the remote's main is the local main"
+# its list of what goes up ran (plain, capped), with no helper missing
+case "$pp" in *"→ origin main: "*) ;; *) fail "T1d protected-push.sh names what goes up (got: $pp)" ;; esac
+printf '%s\n' "$pp" | grep -q '^  [0-9a-f]' || fail "T1d protected-push.sh lists the commits (got: $pp)"
+case "$pp" in *"not found"*) fail "T1d a helper protected-push.sh needs is missing (got: $pp)" ;; esac
 cp "$tmp/common.bak" "$kc/scripts/common.sh"
 # T1e · Every script that loads common.sh loads common-core.sh on the line before; the pinned files load only the core
 srcs="$(grep -rl 'common\.sh"' "$kit/scripts")"
 [ "$(printf '%s\n' "$srcs" | grep -c .)" -ge 8 ] || fail "T1e expected the scripts that load common.sh (got: $srcs)"
 for f in $srcs; do
-  awk '/^\. .*\/common\.sh"/ && prev !~ /^\. .*\/common-core\.sh"/ { bad = 1 } { prev = $0 } END { exit bad }' "$f" ||
+  awk '/^[ \t]*(\.|source)[ \t].*\/common\.sh"/ && prev !~ /^[ \t]*(\.|source)[ \t].*\/common-core\.sh"/ { bad = 1 }
+    { prev = $0 } END { exit bad }' "$f" ||
     fail "T1e $f loads common.sh without common-core.sh on the line before"
 done
 grep -q 'common\.sh"' "$kit/scripts/push-guard/hook.sh" "$kit/scripts/protected-push.sh" && fail "T1e a pinned file loads common.sh"
@@ -150,7 +155,7 @@ cd "$tmp/p1" && r="$tmp/p1"
 commit_on dev; git switch -q main; commit_on main
 agent git push -q origin dev main 2>/dev/null && fail "T3 dev and main in one push must be refused"
 
-# P5 · protected-push.sh only by its real path (a link would also load the common.sh beside it)
+# P5 · protected-push.sh only by its real path (a link would also load the common-core.sh beside it)
 ln -s "$kc/scripts/protected-push.sh" "$tmp/pp"
 agent "$tmp/pp" origin main >/dev/null 2>&1 && fail "P5 protected-push.sh through a link must be refused"
 
