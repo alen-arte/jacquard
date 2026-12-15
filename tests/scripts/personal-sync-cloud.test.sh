@@ -2,7 +2,6 @@
 # Tests for scripts/personal-sync.sh in a cloud session: the layer is the second repo attached to the session, on its
 # own claude/… branch, with no gh there. Setup: cloud-lib.sh.
 . "$(dirname "$0")/cloud-lib.sh"
-rmain() { git --git-dir="$lr" rev-parse main; }
 psync() { in_cloud "$cs" sh "$sync" "$@" > "$tmp/out" 2>&1; }
 rm -f "$tmp/bin/gh"   # no gh in the cloud
 

@@ -3,7 +3,8 @@
 # addresses; gh is simulated. A "cloud session" is a pair of clones of both, as the cloud makes them: the project and
 # the layer on the same claude/… branch. The scripts' own checks are not loosened.
 # Leaves the shell in the project ($w) on r1-feat, one commit ahead of main, both repos up to date with their remotes.
-# Gives: cloud (the script), sync (personal-sync.sh), layer, p (the project's folder in the layer), commit_layer, w, r
+# Gives: cloud (the script), sync (personal-sync.sh), layer, p (the project's folder in the layer), commit_layer, lhead,
+# rmain, w, r
 # (the project's bare repo), lr (the layer's), kr (an installed kit: the kit's working files at tag v9.9.9, its origin
 # the public https address of me/jacquard), run, out_has, raw_controls, cloud_session <branch>, cs (the cloud project
 # clone), cl (the cloud layer clone), in_cloud <dir> <command…> (with the cloud's local folder variable set); and for
@@ -53,6 +54,8 @@ echo prefs > "$layer/preferences.md"
 echo '**Kit version:** 0.0.0' > "$p/index.md"; echo project > "$p/project.md"; echo profile > "$p/away-profile.md"
 echo roadmap > "$p/docs/roadmap.md"; echo role > "$p/roles/qa.md"; echo other > "$layer/projects/other/index.md"
 commit_layer() { (cd "$layer" && git add -A && { git diff --cached --quiet || git commit -q -m "${1:-layer}"; }); }
+lhead() { (cd "$layer" && git rev-parse main); }   # the layer's main here
+rmain() { git --git-dir="$lr" rev-parse main; }    # the layer's main on its remote
 commit_layer init
 git init -q --bare -b main "$lr"
 (cd "$layer" && git remote add origin "$lurl" && git push -q origin main && git branch -q -u origin/main)

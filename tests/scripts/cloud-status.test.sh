@@ -23,8 +23,8 @@ run status
 out_has 'r1-feat.*ahead' || fail "T3 a branch ahead of its twin is named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring r1-feat' || fail "T3 with the command that brings it: $(cat "$tmp/out")"
 
-# T4 the layer's main moved in the cloud: commits counted, instruction files named, other projects' documents not
-# counted (each project sees only its own)
+# T4 the layer's main moved in the cloud: commits counted, instruction files named (any project's: what comes in is
+# always checked), other projects' plain documents not counted (each project sees only its own)
 cloud_commit "$cl" projects/demo/docs/roadmap.md 'roadmap from the cloud'
 cloud_commit "$cl" projects/demo/index.md 'index from the cloud'
 cloud_commit "$cl" projects/other/index.md 'other from the cloud'

@@ -2,7 +2,8 @@
 # merging its branch; the layer's documents by moving the layer's main forward. Each check runs on the commit id that
 # is then merged, never on a branch name a fetch could move in between, and on what will land, never on what the
 # branch alone changed. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, crossed),
-# inbound.sh (landing, code_runs, no_overwrite), ignored.sh (unignores, no_unchecked) and find.sh (is_main).
+# inbound.sh (landing, code_runs, no_overwrite), ignored.sh (unignores, no_unchecked), find.sh (is_main) and
+# layer-move.sh (layer_build, layer_move, no_build).
 # How git runs here (and works a merge out, in landing): the project's hooks off (a hook the cloud added never runs on
 # the way in); no directory-rename guess; no submodule cloned from a .gitmodules that came.
 safe_git="-c core.hooksPath=/dev/null -c merge.directoryRenames=false -c submodule.recurse=false"
@@ -61,75 +62,27 @@ say_incoming() {
   layer_deleted "$1" "$2"
 }
 
-# both_changed <base> <a> <b>: the files changed both from base to a and from base to b, on one line, plain
-both_changed() {
-  git -c core.quotePath=false diff --name-only --no-renames "$1" "$2" | sort > "$tmpd/ours"
-  git -c core.quotePath=false diff --name-only --no-renames "$1" "$3" | sort > "$tmpd/theirs"
-  comm -12 "$tmpd/ours" "$tmpd/theirs" | plain | capped 5 | sed 's/^  //' | tr '\n' ' ' | sed 's/ $//'
-}
-
-# Each project sees only its own: the layer's changes not backed up (any project's) never stop a bring, and are never
-# set aside or touched. The new main is worked out in a worktree of its own; main then moves as a checkout does, which
-# leaves every change not backed up as it is, staged or not. Only a file the move would change stops it (layer_cross).
-
-# layer_build <rebase|merge> <commit> [message]: in the layer, the commit main becomes once <commit> comes in (this
-# computer's commits rebased on it, or merged with it), worked out in a worktree under $tmpd: nothing here is touched,
-# and no hook runs. Prints it; returns 1, with nothing left behind, when git cannot finish it on its own.
-layer_build() {
-  _wt="$tmpd/layer-build"
-  git $safe_git worktree add -q --detach "$_wt" main >/dev/null 2>&1 || return 1
-  if (cd "$_wt" && if [ "$1" = rebase ]; then git $safe_git rebase -q "$2"; else git $safe_git merge -q --no-edit -m "$3" "$2"; fi) >/dev/null 2>&1
-  then _new="$(cd "$_wt" && git rev-parse HEAD)"; else _new=""; fi
-  git worktree remove --force --force "$_wt" >/dev/null 2>&1 || rm -rf "$_wt"; git worktree prune
-  [ -n "$_new" ] && printf '%s\n' "$_new"
-}
-
-# layer_cross <new>: the followed files with changes not backed up here (staged or not) that moving main to new would
-# change, a rename counted at both names, compared in lower case (a disk may ignore case). One per line, plain.
-layer_cross() {
-  git -c core.quotePath=false diff --name-only --no-renames HEAD > "$tmpd/dirty"
-  git -c core.quotePath=false diff --name-only --no-renames main "$1" > "$tmpd/moving"
-  awk 'NR == FNR { m[tolower($0)]; next } tolower($0) in m' "$tmpd/moving" "$tmpd/dirty" | plain
-}
-
-# layer_move <new> <what not done>: main to new, every change not backed up left as it is; stops on a crossing, naming
-# whose it is: this project's, or each other project's with the line that frees it
-layer_move() {
-  _x="$(layer_cross "$1")"
-  if [ -n "$_x" ]; then
-    _in="$(printf '%s\n' "$_x" | capped 5 | sed 's/^  //' | tr '\n' ' ' | sed 's/ $//')"
-    ! printf '%s\n' "$_x" | grep -q "^projects/$name/" ||
-      die "changes not backed up here that the cloud changed too (in $_in): back them up first (personal-sync.sh), then cloud.sh bring again. $2"
-    _pj="$(printf '%s\n' "$_x" | sed -n 's#^projects/\([^/]*\)/.*#\1#p' | sort -u | tr '\n' ' ' | sed 's/ $//')"
-    die "changes not backed up in ${_pj:-the layer} that the cloud changed too (in $_in): open ${_pj:-that project} and run personal-sync.sh there, then cloud.sh bring here again; with no session there (or an Away running in it), from your terminal in the personal layer: git add projects/<project> && git commit -m '<project>: docs', then cloud.sh bring. $2"
-  fi
-  # as a checkout moves: files and index change only where main and new differ, refused there on a local change
-  _old="$(git rev-parse main)"
-  git $safe_git read-tree -m -u "$_old" "$1" 2>/dev/null || die "git refused to move the layer's main past changes not backed up: $2"
-  git update-ref -m "cloud.sh bring" refs/heads/main "$1" "$_old" ||
-    die "the layer's main moved while this ran: its files are now at $1, main is not. In the personal layer, from your terminal: git status, and show it to the user"
-}
-
 # layer_forward <up>: in the layer, on main, up being the commit of the remote's main just fetched and not in main:
 # main forward to it when everything new is a plain document in a project folder; this computer's own commits go on
-# top.
+# top. Main is read once (at): a backup another project makes meanwhile stops the move.
 layer_forward() {
-  _base="$(git merge-base main "$1")" || die "the layer's main shares no history with its remote's: nothing done"
+  at="$(git rev-parse refs/heads/main)"
+  _base="$(git merge-base "$at" "$1")" || die "the layer's main shares no history with its remote's: nothing done"
   # the check reads one base; a crossed history has more, and the rebase could bring what that base hides
-  ! crossed main "$1" ||
+  ! crossed "$at" "$1" ||
     die "the layer's main and its remote's have a crossed history (several merge bases): nothing done. In the personal layer, from your terminal: git log -p main..$1, then only if the user wants it: git rebase $1, then personal-sync.sh"
   say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
   no_overwrite "$(git rev-parse "$1^{tree}")" "the layer's main from the cloud" || die "nothing done"
   no_unchecked "the layer's main from the cloud" || die "nothing done"
-  _n="$(git rev-list --count "main..$1")"
-  if [ "$(layer_position main "$1")" = behind ]; then
-    layer_move "$1" "Nothing done"
+  _n="$(git rev-list --count "$at..$1")"
+  if [ "$(layer_position "$at" "$1")" = behind ]; then
+    layer_move "$at" "$1" "nothing done"
     echo "✓ the layer came forward: $_n commit(s) from the cloud"; return 0
   fi
-  _new="$(layer_build rebase "$1")" ||
-    die "this computer's layer commits and the cloud's change the same lines (in $(both_changed "$_base" main "$1")): nothing done, the layer is as it was. In the personal layer, from your terminal: git rebase --autostash $1 (the cloud's changes checked above, nothing newer); in each file it stops on, keep the lines the user wants, git add it, git rebase --continue; then personal-sync.sh"
-  layer_move "$_new" "Nothing done"
+  _new="$(layer_build "$at" rebase "$1")" ||
+    no_build "this computer's layer commits and the cloud's" "$_base" "$at" "$1" "nothing done, the layer is as it was" "git rebase $1 (the cloud's changes checked above, nothing newer); in each file it stops on, keep the lines the user wants, git add it, git rebase --continue"
+  layer_move "$at" "$_new" "nothing done"
   echo "✓ the layer came forward: $_n commit(s) from the cloud, this computer's on top (personal-sync.sh backs them up)"
 }
 
@@ -163,16 +116,17 @@ bring_layer_branch() (
     behind|apart) layer_forward "$up"; nd="the layer's main did come forward (above); only $b was not brought" ;;
     unrelated) die "the layer's main shares no history with its remote's: nothing done" ;;
   esac
-  [ "$(git rev-list --count "main..$ref")" != 0 ] || { echo "✓ the layer's main already has $b"; exit 0; }
-  base="$(git merge-base main "$ref")" || die "$b shares no history with the layer's main: $nd"
+  at="$(git rev-parse refs/heads/main)"   # read once, as in layer_forward
+  [ "$(git rev-list --count "$at..$ref")" != 0 ] || { echo "✓ the layer's main already has $b"; exit 0; }
+  base="$(git merge-base "$at" "$ref")" || die "$b shares no history with the layer's main: $nd"
   land="$(landing "$ref")"
   # and on what the merge changes here, which a crossed history can make more than base..tip
-  { say_incoming "$base" "$ref" "$name" && confined main "$land" "$name"; } || die "$b changes more than $name's plain documents (above): $nd"
+  { say_incoming "$base" "$ref" "$name" && confined "$at" "$land" "$name"; } || die "$b changes more than $name's plain documents (above): $nd"
   no_overwrite "$land" "$b" || die "$nd"
   no_unchecked "$b" || die "$nd"
-  new="$(layer_build merge "$ref" "Merge $b from the cloud into the layer's main")" ||
-    die "$b and the layer's main changed the same lines (in $(both_changed "$base" main "$ref")): $nd. In the personal layer, from your terminal: git merge --autostash $ref (what was checked above), resolve each file, git add it, git commit; then personal-sync.sh"
-  layer_move "$new" "$(printf '%s' "$nd" | sed 's/^n/N/')"
+  new="$(layer_build "$at" merge "$ref" "Merge $b from the cloud into the layer's main")" ||
+    no_build "$b and the layer's main" "$base" "$at" "$ref" "$nd" "git merge $ref (what was checked above), resolve each file, git add it, git commit"
+  layer_move "$at" "$new" "$nd"
   if [ "$new" = "$ref" ]; then echo "✓ the layer's main came forward to $b; personal-sync.sh backs it up"
   else echo "✓ $b merged into the layer's main; personal-sync.sh backs it up"; fi
 )

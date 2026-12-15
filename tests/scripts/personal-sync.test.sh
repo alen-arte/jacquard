@@ -49,6 +49,7 @@ local_head() { (cd "$layer" && git rev-parse HEAD); }
 # backups (a local safety net) never
 echo more >> "$p/docs/roadmap.md"; mkdir -p "$p/design"; echo m > "$p/design/manual.md"
 echo b > "$p/migration-backup/index.md"; echo secret > "$p/docs/private.md"
+mkdir -p "$p/Migration-Backup"; echo b > "$p/Migration-Backup/index.md"   # a disk may ignore case
 run || fail "P1 a plain backup succeeds: $(cat "$tmp/out")"
 [ "$(remote_log | head -n 1)" = "demo: docs" ] || fail "P1 default message is '<project>: docs'"
 remote_files | grep -qx projects/demo/design/manual.md || fail "P1 the whole project folder travels"

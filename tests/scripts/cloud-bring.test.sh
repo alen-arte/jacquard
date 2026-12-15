@@ -2,8 +2,6 @@
 # Tests for `cloud.sh bring` and `cloud.sh accept-runs`: the cloud's work comes to the computer by merging branches,
 # never by copying commits. Setup: cloud-lib.sh.
 . "$(dirname "$0")/cloud-lib.sh"
-lhead() { (cd "$layer" && git rev-parse main); }
-rmain() { git --git-dir="$lr" rev-parse main; }
 
 # --- the layer's main ---
 # L1 documents the cloud sent to the layer's main come forward; instruction files are named first

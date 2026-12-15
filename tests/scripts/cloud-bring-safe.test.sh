@@ -3,8 +3,6 @@
 # new), stop on folders that only look like hooks, take part of a commit id; and what it says when it cannot go on.
 # Setup: cloud-lib.sh.
 . "$(dirname "$0")/cloud-lib.sh"
-lhead() { (cd "$layer" && git rev-parse main); }
-rmain() { git --git-dir="$lr" rev-parse main; }
 # cloud_force <dir> <file> <text>: a commit in a cloud clone of a file its .gitignore leaves out
 cloud_force() { mkdir -p "$(dirname "$1/$2")"; printf '%s\n' "$3" > "$1/$2"; (cd "$1" && git add -f -- "$2" && git commit -q -m force); }
 
@@ -187,7 +185,7 @@ h="$(lhead)"; run bring && fail "L8 a rebase that cannot finish is reported as d
 [ "$(lhead)" = "$h" ] || fail "L8 the layer's main did not move"
 [ -d "$layer/.git/rebase-merge" ] || [ -d "$layer/.git/rebase-apply" ] && fail "L8 no rebase left half done"
 out_has 'same lines (in projects/demo/project.md)' || fail "L8 the file both sides changed is named: $(cat "$tmp/out")"
-out_has "git rebase --autostash $(rmain)" || fail "L8 the next step takes the commit that was checked: $(cat "$tmp/out")"
+out_has "git rebase $(rmain)" || fail "L8 the next step takes the commit that was checked: $(cat "$tmp/out")"
 out_has 'pull' && fail "L8 never a pull, which takes what was not checked: $(cat "$tmp/out")"
 out_has 'rebase --continue' || fail "L8 names how to finish the rebase: $(cat "$tmp/out")"
 git --git-dir="$lr" update-ref refs/heads/main "$prev"; (cd "$layer" && git reset -q --hard "$prev" && git fetch -q origin)

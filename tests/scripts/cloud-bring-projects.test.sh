@@ -3,14 +3,12 @@
 # own. They stay as they are, staged or not, and stop a bring only where the cloud changed the same file, naming the
 # file and whose backup frees it. Setup: cloud-lib.sh (both repos up to date with their remotes).
 . "$(dirname "$0")/cloud-lib.sh"
-lhead() { (cd "$layer" && git rev-parse main); }
-rmain() { git --git-dir="$lr" rev-parse main; }
 # undo_other: the other project's folder back as the layer's main has it
 undo_other() { (cd "$layer" && git reset -q && git checkout -q -- projects/other && rm -f projects/other/new.md); }
 # single_worktree: no worktree left behind in the layer
 single_worktree() { [ "$(cd "$layer" && git worktree list | grep -c .)" = 1 ]; }
 
-# L10 the case of 2026-12-15: another project has changes not backed up (one staged, one a new file), this computer has
+# L10 another project has changes not backed up (one staged, one a new file), this computer has
 # a layer commit of its own, the cloud brings a commit of this project: it comes, this computer's goes on top, and the
 # other project's changes stay byte for byte, the new file still staged, without a word about that project
 echo computer2 > "$p/docs/l10.md"; commit_layer l10
@@ -63,9 +61,16 @@ printf '1\n2\n3\n4\nfive\n' > "$layer/projects/other/plan.md"
 h="$(lhead)"; run bring && fail "L12 a change not backed up in another project that the cloud also changed is brought over"
 [ "$(lhead)" = "$h" ] || fail "L12 the layer's main did not move"
 grep -qx five "$layer/projects/other/plan.md" || fail "L12 the other project's change is as it was"
-out_has 'projects/other/plan.md' && out_has 'open other' && out_has 'personal-sync.sh' ||
+out_has 'projects/other/plan.md' && out_has 'other: open it and run personal-sync.sh there' ||
   fail "L12 names the file, the project and the line that frees it: $(cat "$tmp/out")"
-commit_layer 'other: docs'
+out_has "git add -A -- projects/other ':(exclude,icase)projects/other/migration-backup'" ||
+  fail "L12 the terminal way out leaves a kit update's backup out: $(cat "$tmp/out")"
+out_has '<project>' && fail "L12 the project's name is filled in: $(cat "$tmp/out")"
+# the other project's own session backs it up: its commit stays, it stops on the remote ahead
+wo="$tmp/work-other"; git init -q -b main "$wo"; ln -s "$layer/projects/other" "$wo/notes"
+printf '@notes/index.md\n' > "$wo/CLAUDE.local.md"; (cd "$wo" && echo o > o.txt && git add o.txt && git commit -q -m init)
+(cd "$wo" && sh "$sync" 'other: docs') > "$tmp/out" 2>&1 && fail "L12 the other project's backup stops on the remote ahead"
+(cd "$layer" && git log -1 --format=%s main) | grep -qx 'other: docs' || fail "L12 its commit stays here: $(cat "$tmp/out")"
 run bring || fail "L12 once the other project backed it up, bring goes on: $(cat "$tmp/out")"
 [ "$(sed -n '1p;5p' "$layer/projects/other/plan.md" | tr '\n' ' ')" = "one five " ] || fail "L12 both sides' lines are here"
 (cd "$layer" && git reset -q --hard "$(rmain)")
@@ -95,6 +100,40 @@ run bring --layer claude/l15 || fail "L15 another project's staged change stops 
 [ -f "$p/docs/l15b.md" ] && [ -f "$p/docs/l15.md" ] || fail "L15 both sides' files are here"
 (cd "$layer" && git diff --cached --name-only) | grep -qx projects/other/index.md || fail "L15 the staged change stays staged"
 single_worktree || fail "L15 no worktree left behind"
-undo_other
+undo_other; (cd "$layer" && git reset -q --hard "$(rmain)")
+
+# L16 another project backs up while bring works the new main out: nothing done; that backup stays on main and on disk
+echo mine > "$p/docs/l16.md"; commit_layer l16
+cloud_session claude/l16; cloud_commit "$cl" projects/demo/docs/l16b.md x; cloud_send "$cl" main
+mkdir -p "$tmp/race"; realgit="$(command -v git)"
+cat > "$tmp/race/git" <<EOF
+#!/bin/sh
+"$realgit" "\$@"; st=\$?
+case "\$*" in *"worktree add"*) echo race >> projects/other/index.md; "$realgit" commit -q -am 'other: race' ;; esac
+exit \$st
+EOF
+chmod +x "$tmp/race/git"
+(PATH="$tmp/race:$PATH"; run bring) && fail "L16 bring moves main past a backup made while it ran"
+(cd "$layer" && git log -1 --format=%s main) | grep -qx 'other: race' || fail "L16 the backup made meanwhile stays on main"
+grep -qx race "$layer/projects/other/index.md" || fail "L16 and on disk"
+out_has 'moved while this ran' || fail "L16 says why: $(cat "$tmp/out")"
+single_worktree || fail "L16 no worktree left behind"
+(cd "$layer" && git reset -q --hard "$(rmain)")
+
+# L17 crossings in this project and in another: this project's comes first (back it up here)
+cloud_session claude/l17; printf 'cloud\n' >> "$cl/projects/demo/docs/roadmap.md"; printf 'cloud\n' >> "$cl/projects/other/index.md"
+(cd "$cl" && git commit -q -am 'both, from the cloud'); cloud_send "$cl" main
+echo mine >> "$p/docs/roadmap.md"; echo mine >> "$layer/projects/other/index.md"
+h="$(lhead)"; run bring && fail "L17 a mixed crossing is brought over"
+[ "$(lhead)" = "$h" ] || fail "L17 nothing moved"
+out_has 'back them up first' && out_has 'projects/demo/docs/roadmap.md' || fail "L17 this project's crossing is named first: $(cat "$tmp/out")"
+(cd "$layer" && git checkout -q -- projects && git reset -q --hard "$(rmain)")
+
+# L18 a crossing that differs only in case (a disk may ignore it): stops
+cloud_session claude/l18; cloud_commit "$cl" projects/demo/docs/ROADMAP.md 'upper case'; cloud_send "$cl" main
+echo mine >> "$p/docs/roadmap.md"
+h="$(lhead)"; run bring && fail "L18 a file differing only in case from one not backed up is brought over"
+[ "$(lhead)" = "$h" ] && out_has 'projects/demo/docs/roadmap.md' || fail "L18 stops naming it: $(cat "$tmp/out")"
+(cd "$layer" && git checkout -q -- projects)
 
 finish cloud-bring-projects

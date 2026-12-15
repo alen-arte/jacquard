@@ -7,7 +7,8 @@
 # Usage (inside the project repo):
 #   cloud.sh status                     what the cloud brought: code branches, the layer's main, layer branches; only reads
 #   cloud.sh bring                      the layer's main, forward, when all it brings is plain documents in project
-#                                       folders; this computer's own layer commits go on top
+#                                       folders; this computer's own layer commits go on top. Changes not backed up
+#                                       stay as they are; it stops only where the cloud changed the same file
 #   cloud.sh bring --layer <b>          a layer branch a cloud session left (its main had moved): this project's folder
 #                                       only; a layer's main behind its remote's comes forward first, with the same check
 #   cloud.sh bring <branch>             a branch of the cloud remote, merged into this one; on the main branch, a local
@@ -39,9 +40,9 @@ cd "$repo"
 local_folder
 layer_project
 ! away_active "$proj" || die "an Away block is running in this project: cloud sync waits for Present"
-tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT
+tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP   # interrupted: the EXIT trap still clears it
 tmp_old="$tmpd/old"; tmp_new="$tmpd/new"
-. "$parts/rule.sh"; . "$parts/setup.sh"; . "$parts/find.sh"; . "$parts/ignored.sh"; . "$parts/inbound.sh"; . "$parts/bring.sh"
+. "$parts/rule.sh"; . "$parts/setup.sh"; . "$parts/find.sh"; . "$parts/ignored.sh"; . "$parts/inbound.sh"; . "$parts/layer-move.sh"; . "$parts/bring.sh"
 
 cmd="${1:-}"; [ $# = 0 ] || shift
 case "$cmd" in
