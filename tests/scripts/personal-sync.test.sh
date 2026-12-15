@@ -53,7 +53,7 @@ mkdir -p "$p/Migration-Backup"; echo b > "$p/Migration-Backup/index.md"   # a di
 run || fail "P1 a plain backup succeeds: $(cat "$tmp/out")"
 [ "$(remote_log | head -n 1)" = "demo: docs" ] || fail "P1 default message is '<project>: docs'"
 remote_files | grep -qx projects/demo/design/manual.md || fail "P1 the whole project folder travels"
-remote_files | grep -q migration-backup && fail "P1 a kit update's backup never travels"
+remote_files | grep -qi migration-backup && fail "P1 a kit update's backup never travels"
 [ -f "$p/migration-backup/index.md" ] || fail "P1 the backup stays on this computer"
 remote_files | grep -q private.md && fail "P1 what the layer ignores never travels"
 grep -A3 'for the first time' "$tmp/out" | grep -q 'design/manual.md' || fail "P1b files backed up for the first time are named: $(cat "$tmp/out")"
