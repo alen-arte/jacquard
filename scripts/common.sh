@@ -6,6 +6,9 @@
 # a refusal for the scripts, and the one exit a hook's caller blocks on (1 would fall back to the permission rules).
 [ "$(command -v away_active)" = away_active ] || { echo "✗ common.sh needs common-core.sh loaded first" >&2; exit 2; }
 
+# capped_line [n]: capped's list on one line, for a message that names its files inline (its first 5 by default)
+capped_line() { capped "${1:-5}" | sed 's/^  //' | tr '\n' ' ' | sed 's/ $//'; }
+
 # cloud_local_ok <name>: a local folder a cloud session may link: local_ok, and no leading dot but .jacquard's (the
 # cloud's settings take it from a file a session could rewrite). Its twin is cloud/settings.py › local_ok.
 cloud_local_ok() {

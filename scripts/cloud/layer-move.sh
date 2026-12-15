@@ -1,12 +1,12 @@
 # Jacquard cloud sync, sourced by cloud.sh before bring.sh: how the layer's main moves (layer_forward, bring_layer_branch)
-# while every project's changes not backed up stay as they are. Needs common-core.sh (die, plain, capped), common.sh
-# (project_ok), bring.sh's safe_git (set before any of these runs), cloud.sh's tmpd and name.
+# while every project's changes not backed up stay as they are. Needs common-core.sh (die, plain), common.sh
+# (project_ok, capped_line), bring.sh's safe_git (set before any of these runs), cloud.sh's tmpd and name.
 
 # both_changed <base> <a> <b>: the files changed both from base to a and from base to b, on one line, plain
 both_changed() {
   git -c core.quotePath=false diff --name-only --no-renames "$1" "$2" | sort > "$tmpd/ours"
   git -c core.quotePath=false diff --name-only --no-renames "$1" "$3" | sort > "$tmpd/theirs"
-  comm -12 "$tmpd/ours" "$tmpd/theirs" | plain | capped 5 | sed 's/^  //' | tr '\n' ' ' | sed 's/ $//'
+  comm -12 "$tmpd/ours" "$tmpd/theirs" | plain | capped_line
 }
 
 # Each project sees only its own: the layer's changes not backed up (any project's) never stop a bring, and are never
@@ -37,7 +37,7 @@ layer_cross() {
 # cross_stop <files> <what not done>: stops on a crossing, naming whose it is: this project's first (back it up here);
 # else each other project, with the line that frees it and a terminal way that leaves its kit-update backup out
 cross_stop() {
-  _in="$(printf '%s\n' "$1" | capped 5 | sed 's/^  //' | tr '\n' ' ' | sed 's/ $//')"
+  _in="$(printf '%s\n' "$1" | capped_line)"
   ! printf '%s\n' "$1" | grep -qi "^projects/$name/" ||
     die "changes not backed up here that the cloud changed too (in $_in): back them up first (personal-sync.sh), then cloud.sh bring again. $2"
   _ways=""
