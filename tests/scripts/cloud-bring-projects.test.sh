@@ -136,4 +136,10 @@ h="$(lhead)"; run bring && fail "L18 a file differing only in case from one not 
 [ "$(lhead)" = "$h" ] && out_has 'projects/demo/docs/roadmap.md' || fail "L18 stops naming it: $(cat "$tmp/out")"
 (cd "$layer" && git checkout -q -- projects)
 
+# L19 the files a stop names inline: the first 5 on one line and how many more; a short list as is; none, nothing
+line() { (. "$kit/scripts/common-core.sh"; . "$kit/scripts/common.sh"; printf '%b' "$1" | capped_line); }
+[ "$(line 'a\nb\nc\nd\ne\nf\ng\n')" = 'a b c d e … and 2 more' ] || fail "L19 seven files: $(line 'a\nb\nc\nd\ne\nf\ng\n')"
+[ "$(line 'x\ny\n')" = 'x y' ] || fail "L19 two files: $(line 'x\ny\n')"
+[ -z "$(line '')" ] || fail "L19 no files prints something"
+
 finish cloud-bring-projects
