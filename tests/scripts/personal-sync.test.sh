@@ -45,22 +45,25 @@ remote_log() { git --git-dir="$r" log --format=%s main; }
 remote_files() { git --git-dir="$r" ls-tree -r --name-only main; }
 local_head() { (cd "$layer" && git rev-parse HEAD); }
 
-# P1 the project's changes, design files and backups included, go up with the default message; ignored ones never
+# P1 the project's changes, design files included, go up with the default message; ignored ones and a kit update's
+# backups (a local safety net) never
 echo more >> "$p/docs/roadmap.md"; mkdir -p "$p/design"; echo m > "$p/design/manual.md"
 echo b > "$p/migration-backup/index.md"; echo secret > "$p/docs/private.md"
 run || fail "P1 a plain backup succeeds: $(cat "$tmp/out")"
 [ "$(remote_log | head -n 1)" = "demo: docs" ] || fail "P1 default message is '<project>: docs'"
 remote_files | grep -qx projects/demo/design/manual.md || fail "P1 the whole project folder travels"
-remote_files | grep -qx projects/demo/migration-backup/index.md || fail "P1 backups travel too"
+remote_files | grep -q migration-backup && fail "P1 a kit update's backup never travels"
+[ -f "$p/migration-backup/index.md" ] || fail "P1 the backup stays on this computer"
 remote_files | grep -q private.md && fail "P1 what the layer ignores never travels"
 grep -A3 'for the first time' "$tmp/out" | grep -q 'design/manual.md' || fail "P1b files backed up for the first time are named: $(cat "$tmp/out")"
 grep -A3 'for the first time' "$tmp/out" | grep -q 'docs/roadmap.md' && fail "P1c a file already backed up is not named again"
 
-# P2 another project's changes, even staged, are named and stay out of the commit
+# P2 another project's changes, even staged, stay out of the commit and are not named (each project sees only its own)
 echo changed >> "$q/index.md"; (cd "$layer" && git add projects/other/index.md)
 echo again >> "$p/index.md"
 run 'R1 · roadmap' || fail "P2 backup with another project's changes around: $(cat "$tmp/out")"
-grep -q 'projects/other/index.md' "$tmp/out" || fail "P2 the other project's change is named"
+grep -q 'other' "$tmp/out" && fail "P2 the other project is not named: $(cat "$tmp/out")"
+(cd "$layer" && git diff --cached --name-only) | grep -qx projects/other/index.md || fail "P2 the other project's staged change is left as it was"
 remote_files >/dev/null; git --git-dir="$r" show --stat --format= main | grep -q other && fail "P2 the other project's staged change is not committed"
 [ "$(remote_log | head -n 1)" = "R1 · roadmap" ] || fail "P2 the given message is used"
 (cd "$layer" && git reset -q && git checkout -q -- projects/other)

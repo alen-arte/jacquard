@@ -187,7 +187,7 @@ h="$(lhead)"; run bring && fail "L8 a rebase that cannot finish is reported as d
 [ "$(lhead)" = "$h" ] || fail "L8 the layer's main did not move"
 [ -d "$layer/.git/rebase-merge" ] || [ -d "$layer/.git/rebase-apply" ] && fail "L8 no rebase left half done"
 out_has 'same lines (in projects/demo/project.md)' || fail "L8 the file both sides changed is named: $(cat "$tmp/out")"
-out_has "git rebase $(rmain)" || fail "L8 the next step takes the commit that was checked: $(cat "$tmp/out")"
+out_has "git rebase --autostash $(rmain)" || fail "L8 the next step takes the commit that was checked: $(cat "$tmp/out")"
 out_has 'pull' && fail "L8 never a pull, which takes what was not checked: $(cat "$tmp/out")"
 out_has 'rebase --continue' || fail "L8 names how to finish the rebase: $(cat "$tmp/out")"
 git --git-dir="$lr" update-ref refs/heads/main "$prev"; (cd "$layer" && git reset -q --hard "$prev" && git fetch -q origin)
@@ -198,7 +198,7 @@ cloud_session claude/l9a; cloud_commit "$cl" projects/other/index.md 'other sess
 cloud_session claude/l9b; cloud_commit "$cl" projects/demo/docs/l9.md l9; cloud_send "$cl"
 run bring --layer claude/l9b || fail "L9 bring --layer refuses when the layer's main here is behind: $(cat "$tmp/out")"
 [ -f "$p/docs/l9.md" ] && grep -qx 'other session' "$layer/projects/other/index.md" || fail "L9 both came"
-out_has 'other projects' || fail "L9 says main brought other projects' documents too: $(cat "$tmp/out")"
+out_has 'other project' && fail "L9 other projects' documents are not counted (each project sees only its own): $(cat "$tmp/out")"
 cloud_session claude/l9c; cloud_commit "$cl" preferences.md 'by hand'; cloud_send "$cl" main
 cloud_session claude/l9d; cloud_commit "$cl" projects/demo/docs/l9d.md l9d; cloud_send "$cl"
 h="$(lhead)"; run bring --layer claude/l9d && fail "L9 a main that moved outside the project folders comes in through --layer"
@@ -219,13 +219,5 @@ cloud_session claude/l9i; cloud_commit "$cl" projects/other/x.md x; cloud_send "
 run bring --layer claude/l9i && fail "L9 a branch touching another project is merged"
 out_has 'main did come forward' || fail "L9 says main came forward though the branch did not: $(cat "$tmp/out")"
 (cd "$layer" && git reset -q --hard "$(rmain)")
-
-# L10 a change not backed up in another project's folder: named, with where to back it up from
-echo computer2 > "$p/docs/l10.md"; commit_layer l10
-cloud_session claude/l10; cloud_commit "$cl" projects/demo/docs/l10b.md x; cloud_send "$cl" main
-echo dirty >> "$layer/projects/other/index.md"
-run bring && fail "L10 bring goes on with a change not backed up"
-out_has 'projects/other/index.md' || fail "L10 the change not backed up is named: $(cat "$tmp/out")"
-(cd "$layer" && git checkout -q -- projects/other/index.md)
 
 finish cloud-bring-safe

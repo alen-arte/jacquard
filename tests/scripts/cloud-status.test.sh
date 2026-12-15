@@ -23,7 +23,8 @@ run status
 out_has 'r1-feat.*ahead' || fail "T3 a branch ahead of its twin is named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring r1-feat' || fail "T3 with the command that brings it: $(cat "$tmp/out")"
 
-# T4 the layer's main moved in the cloud: commits counted, instruction files named, other projects counted
+# T4 the layer's main moved in the cloud: commits counted, instruction files named, other projects' documents not
+# counted (each project sees only its own)
 cloud_commit "$cl" projects/demo/docs/roadmap.md 'roadmap from the cloud'
 cloud_commit "$cl" projects/demo/index.md 'index from the cloud'
 cloud_commit "$cl" projects/other/index.md 'other from the cloud'
@@ -31,7 +32,7 @@ cloud_send "$cl" main
 run status
 out_has 'layer.*3 commit' || fail "T4 the layer's new commits are counted: $(cat "$tmp/out")"
 out_has 'projects/demo/index.md' || fail "T4 an instruction file is named: $(cat "$tmp/out")"
-out_has '1 .*other project' || fail "T4 other projects' changes are counted: $(cat "$tmp/out")"
+out_has 'other project' && fail "T4 other projects' documents are not counted: $(cat "$tmp/out")"
 out_has 'cloud.sh bring$\|cloud.sh bring ' || fail "T4 the command that brings the layer: $(cat "$tmp/out")"
 out_has 'this computer has its own' && fail "T4 a layer only behind is not said to have commits of its own: $(cat "$tmp/out")"
 

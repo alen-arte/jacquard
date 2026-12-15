@@ -3,7 +3,8 @@
 # folder in the personal layer and pushes the layer's main to its private remote. No git command has to reach into
 # another repo (git -C, cd elsewhere, push to main stay denied); this script is the one allowed way, and it:
 #   - refuses during Away (hard limit: no pushes) and when the layer has an operation half done;
-#   - commits only projects/<name>/ (what the layer ignores stays out; other projects' changes are named, never taken);
+#   - commits only projects/<name>/ (what the layer ignores and a kit update's migration-backup/ stay out; other
+#     projects' changes are left as they are, unnamed: each project sees only its own);
 #   - pushes main fast-forward only, after listing what goes up; it never merges or rebases.
 # On the computer: the layer is on main, and the remote is a private GitHub repo with no other collaborators; when the
 # remote went ahead, it fetches and stops.
@@ -48,7 +49,7 @@ msg="$(printf '%s\n' "${1:-}" | plain | cut -c1-200 | sed -n '1,20p')"
 [ -n "$(printf '%s' "$msg" | tr -d ' \n')" ] || msg="$name: docs"
 # a git repo of its own inside the folder cannot travel inside this one: left out and named
 nested="$(find "projects/$name" -mindepth 2 -name .git -prune -print | sed 's#/\.git$##')"
-set -- "projects/$name"
+set -- "projects/$name" ":(exclude,icase)projects/$name/migration-backup"   # a kit update's backup: a local safety net
 while IFS= read -r d; do [ -z "$d" ] || set -- "$@" ":(exclude)$d"; done <<EOF
 $nested
 EOF
@@ -59,8 +60,6 @@ first="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=A -
   "$(printf '%s\n' "$first" | capped)"
 if git diff --cached --quiet -- "$@"; then committed=0; else git commit -q -m "$msg" -- "$@"; committed=1; fi
 [ -z "$nested" ] || printf 'Not backed up (a git repo of its own inside the project folder):\n%s\n' "$(printf '%s\n' "$nested" | plain | capped)"
-others="$(git status --porcelain -- . ":(exclude)projects/$name" | plain)"
-[ -z "$others" ] || printf 'Left as they are (not this project):\n%s\n' "$(printf '%s\n' "$others" | capped)"
 kept="$( [ $committed = 0 ] || echo ' (the commit stays here)')"
 up="refs/remotes/$remote/main"
 

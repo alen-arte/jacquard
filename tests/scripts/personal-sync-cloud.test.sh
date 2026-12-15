@@ -13,11 +13,11 @@ psync 'demo: roadmap' || fail "C1 the backup fails: $(cat "$tmp/out")"
 [ "$(git --git-dir="$lr" log -1 --format=%s main)" = 'demo: roadmap' ] || fail "C1 the layer's main has the commit"
 git --git-dir="$lr" show main:projects/demo/docs/roadmap.md | grep -q 'from the cloud' || fail "C1 with the document"
 
-# C2 another project's change stays out of the commit, named
+# C2 another project's change stays out of the commit, not named (each project sees only its own)
 echo x >> "$cl/projects/other/index.md"; echo y >> "$cl/projects/demo/project.md"
 psync || fail "C2 the backup fails: $(cat "$tmp/out")"
 git --git-dir="$lr" show main:projects/other/index.md | grep -q x && fail "C2 another project's change went up"
-out_has 'projects/other/index.md' || fail "C2 the other project's change is named: $(cat "$tmp/out")"
+out_has 'other' && fail "C2 the other project's change is not named: $(cat "$tmp/out")"
 (cd "$cl" && git checkout -q -- projects/other/index.md)
 
 # C3 cloud-session.json is the computer's: a change to it stops the backup, nothing goes up
