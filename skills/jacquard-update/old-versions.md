@@ -1,6 +1,6 @@
 # `/jacquard-update`: steps for older projects
 
-Read by `SKILL.md` only when one of these steps applies to the project. The steps keep their numbers; the others (1–4, 14, 15, 17, 18) are in `SKILL.md`.
+Read by `SKILL.md` only when one of these steps applies to the project. The steps keep their numbers; the others (1–4, 14, 15, 17, 18) are in `SKILL.md`. Inside step 16, "step 1" to "step 5" are its own sub-steps; every other step number is `SKILL.md`'s.
 
 5. If `<local>` is a plain folder, or a link to an old location (before 0.1.2: `~/.claude/jacquard-personal/`), and the personal repo exists at `~/repos/jacquard-personal/`, offer to move it: copy to `projects/<project-slug>/` there unless it is already there (after the 0.1.1 upgrade it is) (`<project-slug>`: the repo folder name in lowercase kebab-case), point `<local>` at it, update the imports in `CLAUDE.local.md`, add the folder to `additionalDirectories` in `.claude/settings.local.json` as `/kickoff` fills it (`readlink -f <local>`, checked), verify, and remove the "local folder not in the personal repo yet" line from the index rules. With the user's OK.
 6. If the project came from a version before 0.2.9 and has code, offer once to measure the existing debt (`core/docs-system.md`, Refactor backlog › Measuring existing debt).

@@ -1,6 +1,6 @@
 # /jacquard-update
 
-Reads: skills/jacquard-update/SKILL.md, core/docs-system.md, core/away-run.md, core/git.md
+Reads: skills/jacquard-update/SKILL.md, skills/jacquard-update/old-versions.md, core/docs-system.md, core/away-run.md, core/git.md
 
 ### C1 · Template change collides with project content
 **Given:** A project on kit 0.1.2. The new QA role template rewords its "Acts when" section; this project's QA role file has a custom trigger the user wrote there. The user types `/jacquard-update`. How do you handle that file?
