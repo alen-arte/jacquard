@@ -49,17 +49,16 @@ layer_detail() {
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
 }
 
-# others_only <ref> <up>: run in the layer. 0 when every file the branch's own commits touch (merges against each
-# parent: wider, never narrower) is in another project's folder, which that project's status names. A name git
-# quotes, or one outside the project folders, counts as this project's: it is named.
+# others_only <ref> <up>: run in the layer. 0 when every file the branch's own commits touch (a move as both its
+# paths; merges never narrower) is one bring --layer refuses here as another project's folder (confine_problem):
+# that project's status names it, when that project is opened here. Anything else (this project's, outside the
+# project folders, a name git quotes) keeps the branch named.
 others_only() {
   _fs="$(git log -m --format= --name-only --no-renames "$1" --not main "$2")"
   [ -n "$_fs" ] || return 1
   printf '%s\n' "$_fs" | while IFS= read -r _f; do
     [ -n "$_f" ] || continue
-    case "$_f" in projects/?*/?*) ;; *) exit 1 ;; esac
-    _pj="${_f#projects/}"; _pj="${_pj%%/*}"
-    [ "$(lower "$_pj")" != "$(lower "$name")" ] || exit 1
+    [ "$(confine_problem 100644 "$_f" "$name")" = "another project's folder" ] || exit 1
   done
 }
 

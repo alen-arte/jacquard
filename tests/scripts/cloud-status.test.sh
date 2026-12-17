@@ -48,11 +48,18 @@ layer_branch() { (cd "$cl" && git fetch -q origin && git switch -q -c "$1" origi
 layer_branch claude/other-only; cloud_commit "$cl" projects/other/docs/x.md x; cloud_send "$cl"
 layer_branch claude/mixed; cloud_commit "$cl" projects/other/docs/y.md y; cloud_commit "$cl" projects/demo/docs/y.md y; cloud_send "$cl"
 layer_branch claude/outside; cloud_commit "$cl" preferences.md p; cloud_send "$cl"
+layer_branch claude/moved; (cd "$cl" && mkdir -p projects/other/docs && git mv projects/demo/docs/roadmap.md projects/other/docs/roadmap.md && git commit -q -m move); cloud_send "$cl"
+layer_branch claude/merged; cloud_commit "$cl" projects/other/docs/m.md m
+(cd "$cl" && git switch -q -c side HEAD~1 && echo n > projects/other/n.md && git add -A && git commit -q -m n \
+  && git switch -q claude/merged && git merge -q --no-ff --no-commit side >/dev/null 2>&1 && echo z > projects/demo/docs/z.md \
+  && git add -A && git commit -q -m 'merge that also writes this project'); cloud_send "$cl"
 run status
 out_has 'claude/other-only' && fail "T5b another project's layer branch is not named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring --layer claude/mixed' || fail "T5b a branch that also touches this project is named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring --layer claude/outside' || fail "T5b a branch outside the project folders is named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring --layer claude/docs-b' || fail "T5b this project's branch is still named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring --layer claude/moved' || fail "T5b a move out of this project's folder is named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring --layer claude/merged' || fail "T5b a merge bringing this project's file is named: $(cat "$tmp/out")"
 
 # T6 status only reads: no branch here and no layer commit moved
 [ "$(heads)" = "$before" ] || fail "T6 status moved a branch or the layer"
