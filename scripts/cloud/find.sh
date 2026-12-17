@@ -49,8 +49,22 @@ layer_detail() {
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
 }
 
-# layer_status: the layer's remote still private; its main ahead of this computer's; layer branches left by sessions.
-# A layer it cannot read is one warning: the rest of status still runs.
+# others_only <ref> <up>: run in the layer. 0 when every file the branch's own commits touch (merges against each
+# parent: wider, never narrower) is in another project's folder, which that project's status names. A name git
+# quotes, or one outside the project folders, counts as this project's: it is named.
+others_only() {
+  _fs="$(git log -m --format= --name-only --no-renames "$1" --not main "$2")"
+  [ -n "$_fs" ] || return 1
+  printf '%s\n' "$_fs" | while IFS= read -r _f; do
+    [ -n "$_f" ] || continue
+    case "$_f" in projects/?*/?*) ;; *) exit 1 ;; esac
+    _pj="${_f#projects/}"; _pj="${_pj%%/*}"
+    [ "$(lower "$_pj")" != "$(lower "$name")" ] || exit 1
+  done
+}
+
+# layer_status: the layer's remote still private; its main ahead of this computer's; this project's layer branches
+# left by sessions. A layer it cannot read is one warning: the rest of status still runs.
 layer_status() (
   cd "$layer" 2>/dev/null || { echo "⚠ the personal layer could not be opened: not checked"; exit 0; }
   why="$( (layer_ready) 2>&1 )" || { echo "⚠ the layer was not checked: $(printf '%s' "$why" | sed 's/^✗ //' | plain)"; exit 0; }
@@ -71,7 +85,7 @@ layer_status() (
     b="${ref#refs/remotes/"$lrem"/}"
     branch_ok "$b" || continue
     k="$(git rev-list --count "$ref" --not main "$up")"
-    [ "$k" = 0 ] || echo "· the layer's $b: $k commit(s) outside its main (a cloud session whose main had moved): cloud.sh bring --layer $b"
+    [ "$k" = 0 ] || others_only "$ref" "$up" || echo "· the layer's $b: $k commit(s) outside its main (a cloud session whose main had moved): cloud.sh bring --layer $b"
   done
 )
 

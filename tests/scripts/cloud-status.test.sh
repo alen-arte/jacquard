@@ -42,6 +42,18 @@ cloud_send "$cl"
 run status
 out_has 'cloud.sh bring --layer claude/docs-b' || fail "T5 a layer branch outside main is named: $(cat "$tmp/out")"
 
+# T5b each project sees only its own: a layer branch that only touches another project's folder is left for that
+# project; one that also touches this project's, or a file no project owns, is still named
+layer_branch() { (cd "$cl" && git fetch -q origin && git switch -q -c "$1" origin/main); }
+layer_branch claude/other-only; cloud_commit "$cl" projects/other/docs/x.md x; cloud_send "$cl"
+layer_branch claude/mixed; cloud_commit "$cl" projects/other/docs/y.md y; cloud_commit "$cl" projects/demo/docs/y.md y; cloud_send "$cl"
+layer_branch claude/outside; cloud_commit "$cl" preferences.md p; cloud_send "$cl"
+run status
+out_has 'claude/other-only' && fail "T5b another project's layer branch is not named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring --layer claude/mixed' || fail "T5b a branch that also touches this project is named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring --layer claude/outside' || fail "T5b a branch outside the project folders is named: $(cat "$tmp/out")"
+out_has 'cloud.sh bring --layer claude/docs-b' || fail "T5b this project's branch is still named: $(cat "$tmp/out")"
+
 # T6 status only reads: no branch here and no layer commit moved
 [ "$(heads)" = "$before" ] || fail "T6 status moved a branch or the layer"
 
