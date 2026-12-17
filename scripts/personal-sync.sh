@@ -2,7 +2,7 @@
 # Jacquard personal-layer backup (core git.md › Personal layer backup): from a project repo, commits that project's
 # folder in the personal layer and pushes the layer's main to its private remote. No git command has to reach into
 # another repo (git -C, cd elsewhere, push to main stay denied); this script is the one allowed way, and it:
-#   - refuses during Away (hard limit: no pushes) and when the layer has an operation half done;
+#   - refuses while the Away guard is on (nothing is pushed during a block; its closing runs this once the guard is off) and when the layer has an operation half done;
 #   - commits only projects/<name>/ (what the layer ignores and a kit update's migration-backup/ stay out; other
 #     projects' changes are left as they are, unnamed: each project sees only its own);
 #   - pushes main fast-forward only, after listing what goes up; it never merges or rebases.

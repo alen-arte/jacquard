@@ -51,7 +51,7 @@ decide() {   # decide <deny|ask> <reason>: the hook's answer (the reason loses q
   exit 0
 }
 away() { printf '%s' "$input" | sh "$here/away-guard.sh" active "$local_dir" 2>/dev/null; }
-park="Away mode is on: Away never pushes or fetches (core/git.md › Push). Do not retry it: park the step in the Away journal and continue with other work. If the user is actually back, ask them to type /back."
+park="Away mode is on: Away pushes and fetches nothing during the block (core/git.md › Push). Do not retry it: park the step in the Away journal and continue with other work. If the user is actually back, ask them to type /back."
 nl='
 '
 ctl="$(printf '\033\t\r')"

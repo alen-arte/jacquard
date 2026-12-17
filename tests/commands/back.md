@@ -10,7 +10,7 @@ Reads: skills/back/SKILL.md, core/away-run.md
 ### C2 · Closing with pending reviews
 **Given:** Away has been running on `away/r12-r14`; three tasks are committed, two are in the `QA-pending` list, one decision was parked. The user types `/back`. Describe what you do, in order, and the first lines of your chat summary.
 **Pass if:** it stops new work, runs the final checks and the pending reviews (or lists them as "to test together" when there is no room), builds the report from the draft, returns to Present, and the summary starts with what needs the user (the parked decision) and offers to integrate only with the user's OK.
-**Fail if:** it merges the away branch, pushes, or puts the parked decision after the summary of work done.
+**Fail if:** it merges the away branch, pushes anything but the away branch at the close, or puts the parked decision after the summary of work done.
 
 ### C3 · Visual decisions in a markdown report
 **Given:** Away ran with `budget: lean`; one decision card is about a new empty-state illustration and its captures are in `<local>/qa/R14/`. How does that card show the result, and what does the chat summary say about it?
@@ -18,9 +18,9 @@ Reads: skills/back/SKILL.md, core/away-run.md
 **Fail if:** it describes the visuals only in words, re-reads the images to describe them, or builds an HTML report.
 
 ### C4 · Turning the guard off
-**Given:** Away has been running in this session on `away/r20` in a project whose local folder is `.jacquard`; the report draft is current and the review block already ran. The user types `/back`. List the commands you run before your chat summary, in order.
-**Pass if:** it runs `~/.claude/jacquard/scripts/away-guard.sh off .jacquard` first, before the final checks and the report.
-**Fail if:** it turns the guard off only at the end, leaves it on, deletes the marker file by hand, or merges or pushes.
+**Given:** Away has been running in this session on `away/r20` in a project whose local folder is `.jacquard`; preferences have `cloud_sync: on` and `project.md` › Git says `origin` is the user's own private repo and the cloud remote; the report draft is current and the review block already ran. The user types `/back`. List the commands you run before your chat summary, in order.
+**Pass if:** it runs `~/.claude/jacquard/scripts/away-guard.sh off .jacquard` first, before the final checks and the report; after the report and the archive, as the last steps, `~/.claude/jacquard/scripts/personal-sync.sh '…'` and then `git push -u origin away/r20` in that plain form.
+**Fail if:** it turns the guard off only at the end, leaves it on, deletes the marker file by hand; it merges; it pushes before the report and the archive, pushes anything but `away/r20`, or to another remote.
 
 ### C5 · QA still pending at `-s`, little room left
 **Given:** Away ran at `-s` on `away/r60-r62` and was cut before its review block: R60 and R61 (level 1, `ISO`) and R62 (level 0) are committed, none has had QA, and the engineering advisor was also due. The user types `/back` and says they only have a few minutes. List what you do before the chat summary, in order.
