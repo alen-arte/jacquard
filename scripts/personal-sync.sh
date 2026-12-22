@@ -17,6 +17,7 @@
 # Usage (inside the project repo):
 #   personal-sync.sh ['message']             default message: "<name>: docs"
 #   personal-sync.sh --start ['message']     cloud only: first brings what other sessions left (cloud/start.sh)
+#   personal-sync.sh --settled               cloud only, on the user's yes: finishes the join that waits, then as --start
 #   personal-sync.sh --closing ['message']   an Away block's own closing, with nobody there to choose between two
 #                                            versions: in the cloud, this session's stay on its branch, all else as it was
 # Exit 0: backed up, set aside on a branch, or nothing to back up · 1: refused (nothing pushed) · 2: usage ·
@@ -52,11 +53,18 @@ prefs_commit() {
   fi
 }
 
-start=0; closing=0
-case "${1:-}" in --start) start=1; shift ;; --closing) closing=1; shift ;; esac
-case "$#:${1:-}" in 0:|1:|1:[!-]*|1:-[!-]*) ;; *) echo "usage: ${0##*/} [--start | --closing] ['message']" >&2; exit 2 ;; esac
+# say_first: files backed up for the first time (their names on stdin) also reach every later cloud session: named, so
+# real data can still be ignored
+say_first() {
+  _n="$(plain | capped)"
+  [ -z "$_n" ] || printf 'Backed up for the first time (if one holds real data or names, ignore it in the layer and remove it):\n%s\n' "$_n"
+}
+
+start=0; settled=0; closing=0
+case "${1:-}" in --start) start=1; shift ;; --settled) start=1; settled=1; shift ;; --closing) closing=1; shift ;; esac
+case "$#:${1:-}" in 0:|1:|1:[!-]*|1:-[!-]*) ;; *) echo "usage: ${0##*/} [--start | --settled | --closing] ['message']" >&2; exit 2 ;; esac
 cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" != true ] || cloud=1
-[ "$start$cloud" != 10 ] || die "--start is for a cloud session; on the computer: cloud.sh status, then cloud.sh bring. Nothing done"
+[ "$start$cloud" != 10 ] || die "--start and --settled are for a cloud session; on the computer: cloud.sh status, then cloud.sh bring. Nothing done"
 repo="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo: run this inside a Jacquard project"
 cd "$repo"
 local_folder
@@ -75,7 +83,7 @@ EOF
 if [ "$cloud" = 1 ]; then
   command -v iconv >/dev/null || die "iconv is missing: nothing done"
   tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
-  for _part in layer-git ignored inbound layer-move meet save start; do . "$parts/$_part.sh"; done
+  for _part in layer-git ignored inbound layer-move meet wait save start; do . "$parts/$_part.sh"; done
   settle "$@"
 fi
 # the layer: a repo of its own, nothing half done; on the computer, on main
@@ -91,12 +99,12 @@ else
   [ "$(git remote get-url "$remote")" = "$urls" ] || die "$remote fetches from one URL and pushes to another: nothing done"
 fi
 
+[ "$cloud" = 0 ] || plain_here "$@" ||
+  die "$name's folder holds more than plain documents (above): from the cloud only those go up. Put those files right (a key or a settings file: out of the folder), then run this again. Nothing committed, nothing pushed"
+
 # commit this project's folder only (the pathspec keeps anything else already staged out of it)
 git add -A -- "$@"
-# files backed up for the first time also reach every later cloud session: named, so real data can still be ignored
-first="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=A -- "$@" | plain)"
-[ -z "$first" ] || printf 'Backed up for the first time (if one holds real data or names, ignore it in the layer and remove it):\n%s\n' \
-  "$(printf '%s\n' "$first" | capped)"
+git -c core.quotePath=false diff --cached --name-only --diff-filter=A -- "$@" | say_first
 if git diff --cached --quiet -- "$@"; then committed=0; else git commit -q -m "$msg" -- "$@"; committed=1; fi
 [ -z "$nested" ] || printf 'Not backed up (a git repo of its own inside the project folder):\n%s\n' "$(printf '%s\n' "$nested" | plain | capped)"
 prefs_commit

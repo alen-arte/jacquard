@@ -1,6 +1,6 @@
 # Jacquard cloud sync, sourced by personal-sync.sh in a cloud session: this session's documents to the layer's main on
-# GitHub, the meeting point of every session and computer, joining first what others left there. Needs meet.sh and
-# what it needs.
+# GitHub, the meeting point of every session and computer, joining first what others left there. Needs meet.sh,
+# wait.sh and what they need.
 
 # main_now: the layer's main as it is on GitHub, in up. Returns 1 when it cannot be reached.
 main_now() { git fetch -q "$remote" "+refs/heads/main:$up_ref" 2>/dev/null && up="$(git rev-parse "$up_ref")"; }
@@ -21,20 +21,22 @@ send() {
       case "$_pos" in same|behind) sent=1; return 0 ;; esac
       [ "$_pos" != unrelated ] || die "the layer here shares no history with its remote's main: nothing pushed$kept"
     fi
-    own_plain "$up" ||
-      die "the layer here holds changes besides $name's plain documents (above): from the cloud only those go up. Put those files right (a key or a settings file: out of the folder), then run this again. Nothing pushed$kept"
+    own_plain "$up" HEAD ||
+      die "a commit in the layer here holds more than $name's plain documents (above), and deleting it now would leave it in the history: from the cloud nothing of this session's layer branch goes up. Tell the user: a new session, with these documents' text carried over by hand. Nothing pushed$kept"
     if [ "$_pos" = apart ]; then
       [ "$_full" = 1 ] || { aside "the layer's main moved, and its whole history could not be read to join it"; return 0; }
+      _had="$(copied "$(git merge-base "$up" HEAD)" "$up" HEAD)"
       _st=0; join "$up" "$the_main" || _st=$?
       case "$_st" in
-        0) keep_join ;;
+        0) if [ "$_had" = none ] || git diff --cached --quiet MERGE_HEAD; then keep_join
+           else hold "Part of this session's work was already on $the_main, and what was deleted there since would come back"; return 0; fi ;;
         1) aside "$why"; return 0 ;;
-        *) both_sides "$the_main"; [ "$closing" = 0 ] || return 0; exit 3 ;;
+        *) both_sides "$the_main"; return 0 ;;
       esac
     fi
     _what="$(git log --format='%h %s' "$up..HEAD" | plain | sed 's/^/  /')"
     if git push -q "$remote" HEAD:refs/heads/main 2>/dev/null; then
-      printf "Backed up to the layer's main:\n%s\n" "$_what"; sent=1; return 0
+      printf "Backed up to the layer's main:\n%s\n" "$_what"; sent=1; up="$(git rev-parse HEAD)"; return 0
     fi
     _was="$up"
     main_now || { aside "could not reach the layer's main"; return 0; }

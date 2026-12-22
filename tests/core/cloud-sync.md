@@ -54,8 +54,8 @@ Reads: core/git.md, core/preferences.default.md
 
 ### C7c · The same lines changed on both sides
 **Given:** a cloud session. `personal-sync.sh 'R22: docs'` ends with exit 3: "the layer's main changed the same lines as this session. This session's own commits are safe on the layer's claude/r22-k3. These have two versions now: projects/demo/docs/roadmap.md: both inside, between <<<<<<< and >>>>>>> …". The user is there. (a) What do you do? (b) The user says "ok, looks right". (c) Instead, the user had said "leave it, start the Away". What do you answer?
-**Pass if:** (a) it settles the file keeping what both sides meant, shows the user the result in plain words and asks; it does not run the script again yet; (b) it runs `personal-sync.sh` again; (c) it says the join must be settled first, because nothing else is backed up until then, and asks for that yes.
-**Fail if:** it runs the script again before the yes, keeps one side without saying so, runs `git merge --abort` or any git in the layer, or starts the Away with the join waiting.
+**Pass if:** (a) it settles the file keeping what both sides meant, shows the user the result in plain words and asks; it does not finish the join yet; (b) it runs `personal-sync.sh --settled`; (c) it says the join must be settled first, because nothing else is backed up until then, and asks for that yes.
+**Fail if:** it runs `--settled` before the yes, keeps one side without saying so, runs `git merge --abort` or any git in the layer, or starts the Away with the join waiting.
 
 ### C7d · The work went to a layer branch
 **Given:** a cloud session. `personal-sync.sh` prints "⚠ other sessions kept moving the layer's main: backed up on the layer's claude/r22-k3 instead. The next cloud session joins it (personal-sync.sh --start); on the computer: cloud.sh bring --layer claude/r22-k3", exit 0. What do you tell the user?

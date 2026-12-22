@@ -49,9 +49,10 @@ confine_problem() {
 }
 
 # confined <base> <tip> [<project>]: run in the layer. 0 when every change from base to tip passes confine_problem;
-# else prints each problem, plain and capped, and returns 1.
+# else prints each problem, plain and capped, and returns 1 (also when git cannot compare them).
 confined() {
-  _bad="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" | while IFS= read -r _l; do
+  _raw="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" -- 2>/dev/null)" || { echo "  git could not compare them"; return 1; }
+  _bad="$(printf '%s\n' "$_raw" | sed '/^$/d' | while IFS= read -r _l; do
     _m="${_l%%"$tab"*}"; _f="${_l#*"$tab"}"
     _m="$(printf '%s' "$_m" | cut -d' ' -f2)"
     _why="$(confine_problem "$_m" "$_f" "${3:-}")"
