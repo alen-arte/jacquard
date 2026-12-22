@@ -1,5 +1,5 @@
 # Jacquard cloud sync, sourced by cloud.sh: what `status` says the cloud brought. It only reads: fetches move only
-# remote-tracking refs. Needs rule.sh and setup.sh (session_json).
+# remote-tracking refs. Needs rule.sh, inbound.sh (landing) and setup.sh (session_json).
 
 # is_main <branch>: the main branch: the one project.md names (main by default), master, or the cloud remote's default
 is_main() {
@@ -80,7 +80,9 @@ layer_status() (
     behind) echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring" ;;
     apart) echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top" ;;
   esac
-  [ "$n" = 0 ] || layer_detail "$(git merge-base main "$up")" "$up"
+  # with a crossed history, what bring would check: the result
+  if [ "$n" != 0 ] && crossed main "$up"; then layer_detail main "$(landing "$up")"
+  elif [ "$n" != 0 ]; then layer_detail "$(git merge-base main "$up")" "$up"; fi
   git for-each-ref --format='%(refname)' "refs/remotes/$lrem/claude/" | while read -r ref; do
     b="${ref#refs/remotes/"$lrem"/}"
     branch_ok "$b" || continue

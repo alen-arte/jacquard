@@ -61,13 +61,13 @@ say_incoming() {
 
 # layer_forward <up>: in the layer, on main, up being the commit of the remote's main just fetched and not in main:
 # main forward to it when everything new is a plain document in a project folder; this computer's own commits go on
-# top. Main is read once (at): a backup another project makes meanwhile stops the move.
+# top. With a crossed history (this computer and a cloud session joined the same branch) both are merged instead, and
+# the check reads the result: one base alone would hide part of what comes. Main is read once (at): a backup another
+# project makes meanwhile stops the move.
 layer_forward() {
   at="$(git rev-parse refs/heads/main)"
   _base="$(git merge-base "$at" "$1")" || die "the layer's main shares no history with its remote's: nothing done"
-  # the check reads one base; a crossed history has more, and the rebase could bring what that base hides
-  ! crossed "$at" "$1" ||
-    die "the layer's main and its remote's have a crossed history (several merge bases): nothing done. In the personal layer, from your terminal: git log -p main..$1, then only if the user wants it: git rebase $1, then personal-sync.sh"
+  if crossed "$at" "$1"; then layer_uncross "$1"; return 0; fi
   _po="$(prefs_origin "$_base" "$1")"
   say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done.${_po:+ $_po} To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
@@ -82,6 +82,18 @@ layer_forward() {
     no_build "this computer's layer commits and the cloud's" "$_base" "$at" "$1" "nothing done, the layer is as it was" "git rebase $1 (the cloud's changes checked above, nothing newer); in each file it stops on, keep the lines the user wants, git add it, git rebase --continue"
   layer_move "$at" "$_new" "nothing done"
   echo "✓ the layer came forward: $_n commit(s) from the cloud, this computer's on top (personal-sync.sh backs them up)"
+}
+
+# layer_uncross <up>: layer_forward's way with a crossed history, at and _base set
+layer_uncross() {
+  _new="$(layer_build "$at" merge "$1" "Join the layer's main from its remote")" ||
+    no_build "this computer's layer commits and the cloud's" "$_base" "$at" "$1" "nothing done, the layer is as it was" "git merge $1, resolve each file, git add it, git commit"
+  _po="$(prefs_origin "$at" "$_new")"
+  say_incoming "$at" "$_new" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done.${_po:+ $_po} To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git merge $1 (what was shown, nothing newer), then personal-sync.sh"
+  no_overwrite "$(git rev-parse "$_new^{tree}")" "the layer's main from the cloud" || die "nothing done"
+  no_unchecked "the layer's main from the cloud" || die "nothing done"
+  layer_move "$at" "$_new" "nothing done"
+  echo "✓ the layer came forward: $(git rev-list --count "$at..$1") commit(s) from the cloud joined with this computer's (personal-sync.sh backs them up)"
 }
 
 # bring_layer: the layer's main, forward to its remote's (layer_forward)
@@ -118,8 +130,10 @@ bring_layer_branch() (
   [ "$(git rev-list --count "$at..$ref")" != 0 ] || { echo "✓ the layer's main already has $b"; exit 0; }
   base="$(git merge-base "$at" "$ref")" || die "$b shares no history with the layer's main: $nd"
   land="$(landing "$ref")"
-  # and on what the merge changes here, which a crossed history can make more than base..tip
-  { say_incoming "$base" "$ref" "$name" && confined "$at" "$land" "$name"; } || die "$b changes more than $name's plain documents (above): $nd"
+  # on what the branch changed and on what the merge changes here; with a crossed history only on the second: one base
+  # would count as the branch's what main already has
+  from="$base"; to="$ref"; ! crossed "$at" "$ref" || [ -e "$tmpd/landing-guessed" ] || { from="$at"; to="$land"; }
+  { say_incoming "$from" "$to" "$name" && confined "$at" "$land" "$name"; } || die "$b changes more than $name's plain documents (above): $nd"
   no_overwrite "$land" "$b" || die "$nd"
   no_unchecked "$b" || die "$nd"
   new="$(layer_build "$at" merge "$ref" "Merge $b from the cloud into the layer's main")" ||
