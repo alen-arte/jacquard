@@ -1,4 +1,4 @@
-# Jacquard cloud sync, sourced by cloud.sh: the checks on what a cloud branch would write into a repo here, run before
+# Jacquard cloud sync, sourced by cloud.sh, and by personal-sync.sh in the cloud (in_the_way only): the checks on what a cloud branch would write into a repo here, run before
 # bring.sh lets git write anything, all on what will land (landing). code_runs (and ignored.sh's unignores) name what
 # the user may say yes to; no_overwrite refuses what would replace, delete or start following something git does not
 # follow here (never accepted). Needs common-core.sh (plain, capped, lower), ignored.sh (sim_now, ignored_in, unquoted,

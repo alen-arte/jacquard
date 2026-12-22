@@ -1,4 +1,4 @@
-# Jacquard cloud sync, sourced by cloud.sh before bring.sh: how the layer's main moves (layer_forward, bring_layer_branch)
+# Jacquard cloud sync, sourced by cloud.sh before bring.sh, and by personal-sync.sh in the cloud (layer_cross only): how the layer's main moves (layer_forward, bring_layer_branch)
 # while every project's changes not backed up stay as they are. Needs common-core.sh (die, plain), common.sh
 # (project_ok, capped_line), rule.sh (both_files), layer-git.sh, cloud.sh's tmpd and name.
 

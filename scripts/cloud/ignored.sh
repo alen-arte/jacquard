@@ -1,4 +1,4 @@
-# Jacquard cloud sync, sourced by cloud.sh: what this computer ignores, now and once a cloud branch has come in. git is
+# Jacquard cloud sync, sourced by cloud.sh and, for spec and unquoted, by personal-sync.sh in the cloud: what this computer ignores, now and once a cloud branch has come in. git is
 # asked in two stand-in folders built the same way, holding only folders and .gitignore files, never a link: sim-now
 # (every .gitignore git reads here) and sim-then (the landing tree's, plus the ones here the bring leaves). So a name
 # beyond a link here can still be checked, and a cloud .gitignore counts only where git would read it. ask_in is the

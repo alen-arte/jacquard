@@ -78,7 +78,7 @@ layer_status() (
   case "$(layer_position main "$up")" in
     unrelated) echo "⚠ the layer's main shares no history with its remote's: look at it from your terminal"; exit 0 ;;
     behind) echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring" ;;
-    apart) echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top" ;;
+    apart) echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top (or merges both, with a crossed history)" ;;
   esac
   # with a crossed history, what bring would check: the result
   if [ "$n" != 0 ] && crossed main "$up"; then layer_detail main "$(landing "$up")"

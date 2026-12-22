@@ -7,7 +7,8 @@
 # Usage (inside the project repo):
 #   cloud.sh status                     what the cloud brought: code branches, the layer's main, layer branches; only reads
 #   cloud.sh bring                      the layer's main, forward, when all it brings is plain documents in project
-#                                       folders; this computer's own layer commits go on top. Changes not backed up
+#                                       folders; this computer's own layer commits go on top (merged instead with a
+#                                       crossed history: both joined the same branch). Changes not backed up
 #                                       stay as they are; it stops only where the cloud changed the same file
 #   cloud.sh bring --layer <b>          a layer branch a cloud session left (its main had moved): this project's folder
 #                                       only; a layer's main behind its remote's comes forward first, with the same check
