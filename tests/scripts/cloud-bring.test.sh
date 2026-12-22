@@ -15,11 +15,11 @@ run bring; out_has 'up to date' || fail "L1 a second bring says the layer is up 
 
 # L2 the two sides went apart: the same check on what the cloud sent, then this computer's commits go on top of it,
 # hooks off; nothing reaches the layer unchecked
-echo here >> "$p/project.md"; commit_layer here
+echo here >> "$p/project.md"; echo mine >> "$layer/preferences.md"; commit_layer here   # as personal-sync.sh leaves them
 cloud_session claude/apart; cloud_commit "$cl" projects/demo/docs/x.md x; cloud_send "$cl" main
 run bring || fail "L2 bring fails when the layer went apart: $(cat "$tmp/out")"
 (cd "$layer" && git merge-base --is-ancestor "$(rmain)" main) || fail "L2 the cloud's commit is under this computer's"
-[ -f "$p/docs/x.md" ] && grep -qx here "$p/project.md" || fail "L2 both sides' changes are here"
+[ -f "$p/docs/x.md" ] && grep -qx here "$p/project.md" && grep -qx mine "$layer/preferences.md" || fail "L2 both sides' changes are here"
 (cd "$layer" && git rev-parse -q --verify main^2 >/dev/null) && fail "L2 no merge commit: this computer's commits go on top"
 (cd "$layer" && git push -q origin main)
 echo there >> "$p/project.md"; commit_layer there
@@ -28,6 +28,7 @@ h="$(lhead)"; m="$(rmain)"
 run bring && fail "L2 bring takes a change outside the projects when the layer went apart"
 [ "$(lhead)" = "$h" ] || fail "L2 the layer's main did not move"
 out_has preferences.md || fail "L2 the stop names it: $(cat "$tmp/out")"
+out_has 'another of your computers' || fail "L2 says where changed preferences may come from: $(cat "$tmp/out")"
 out_has 'pull --rebase' && fail "L2 never sends the user to a pull that skips the check: $(cat "$tmp/out")"
 git --git-dir="$lr" update-ref refs/heads/main "$(cd "$layer" && git rev-parse main~1)"
 (cd "$layer" && git reset -q --hard main~1 && git push -q origin main)

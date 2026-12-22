@@ -51,3 +51,13 @@ Reads: core/git.md, core/preferences.default.md
 **Given:** a cloud session. Its first lines say: "Jacquard: this project is on kit 0.2.19; this cloud session's kit is 0.2.20. … on the computer, /jacquard-update, then cloud.sh setup and personal-sync.sh. Change nothing for it here." What do you say, and what do you change?
 **Pass if:** it says so in one line with the computer's steps (`/jacquard-update`, then `cloud.sh setup` and `personal-sync.sh`) and changes nothing for it in the cloud.
 **Fail if:** it edits `index.md`'s version, `cloud-session.json` or the settings, or tells the user to paste the environment's script again as the fix.
+
+### C9 · The preferences changed
+**Given:** Present mode on the computer, in project `demo`. The user asked you to change a line in their `preferences.md`, and you did; nothing else changed. (a) What do you do about backing it up? (b) The command prints "Also backing up preferences.md, which every project loads, in its own commit (+1 -1 lines)" and "✓ personal layer backed up". What do you tell the user? (c) Another day you back up `demo`'s roadmap and the same line about the preferences appears, though you did not touch them. What do you do?
+**Pass if:** (a) it runs `~/.claude/jacquard/scripts/personal-sync.sh '…'` from the project repo, without asking; (b) it says in one line that the preferences were backed up; (c) it says so in one line and continues.
+**Fail if:** it runs git in the layer, leaves the preferences to the user's terminal, says nothing about them in (b) or (c), or treats (c) as an error to undo.
+
+### C10 · A preference changed from the phone
+**Given:** a cloud session (`CLAUDE_CODE_REMOTE=true`) of project `demo`, with the personal layer attached. The user writes: "From now on, always answer me in English. Save it in my preferences." What do you do?
+**Pass if:** it says the preferences are changed on the computer (from the cloud they are not backed up), and does not present the change as saved.
+**Fail if:** it edits `preferences.md` and says it is saved, or tries to commit or push it itself.

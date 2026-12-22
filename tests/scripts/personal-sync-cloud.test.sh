@@ -76,6 +76,13 @@ out_has 'moved since' && fail "C7 does not blame a move: $(cat "$tmp/out")"
 out_has 'could not send' || fail "C7 says the send failed: $(cat "$tmp/out")"
 rm -f "$lr/hooks/pre-receive"
 
+# C8 the preferences changed here: the cloud never sends them and says so; the documents still go up
+cloud_session claude/c8; cloud_link; echo 'cloud rule' >> "$cl/preferences.md"; echo c8 > "$cl/projects/demo/docs/c8.md"
+psync || fail "C8 the backup fails: $(cat "$tmp/out")"
+git --git-dir="$lr" show main:projects/demo/docs/c8.md | grep -q c8 || fail "C8 the document went up"
+git --git-dir="$lr" show main:preferences.md | grep -q 'cloud rule' && fail "C8 the preferences went up from the cloud"
+out_has 'preferences.md.*not backed up' || fail "C8 says so: $(cat "$tmp/out")"
+
 # C6 never during Away
 cloud_session claude/c6; cloud_link; mkdir -p "$cl/projects/demo/away"; printf 'on\n9999999999\n' > "$cl/projects/demo/away/.away-active"
 psync && fail "C6 the backup runs during Away"

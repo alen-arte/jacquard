@@ -71,7 +71,9 @@ layer_forward() {
   # the check reads one base; a crossed history has more, and the rebase could bring what that base hides
   ! crossed "$at" "$1" ||
     die "the layer's main and its remote's have a crossed history (several merge bases): nothing done. In the personal layer, from your terminal: git log -p main..$1, then only if the user wants it: git rebase $1, then personal-sync.sh"
-  say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
+  _pc=""   # the preferences are backed up from a computer, never from the cloud
+  git diff --quiet "$_base" "$1" -- preferences.md || _pc=" preferences.md may come from another of your computers, whose backup includes it."
+  say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done.$_pc To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
   no_overwrite "$(git rev-parse "$1^{tree}")" "the layer's main from the cloud" || die "nothing done"
   no_unchecked "the layer's main from the cloud" || die "nothing done"

@@ -4,7 +4,9 @@
 # another repo (git -C, cd elsewhere, push to main stay denied); this script is the one allowed way, and it:
 #   - refuses while the Away guard is on (nothing is pushed during a block; its closing runs this once the guard is off) and when the layer has an operation half done;
 #   - commits only projects/<name>/ (what the layer ignores and a kit update's migration-backup/ stay out; other
-#     projects' changes are left as they are, unnamed: each project sees only its own);
+#     projects' changes are left as they are, unnamed: each project sees only its own) and, on the computer, the
+#     preferences every project loads, when they changed, in a commit of their own (prefs_commit). The layer's other
+#     loose files are backed up by hand;
 #   - pushes main fast-forward only, after listing what goes up; it never merges or rebases.
 # On the computer: the layer is on main, and the remote is a private GitHub repo with no other collaborators; when the
 # remote went ahead, it fetches and stops.
@@ -20,6 +22,31 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/common-core.sh"   # die, plain, capped, local_folder, away_active; clears GIT_* paths
 . "$here/common.sh"   # layer_project, layer_ready, private_remote
 . "$here/cloud/rule.sh"   # confined, layer_position
+
+# prefs_commit: run at the layer's top. preferences.md in a commit of its own when it changed, saying how many lines,
+# never which. Left out, saying why: in the cloud; missing, empty or a link (an accident here would reach every
+# session); removed or half merged in git. Whatever happens to it, the project's backup goes on. Sets prefs (1: committed).
+prefs_commit() {
+  prefs=0; _f=preferences.md; _no="⚠ $_f, which every project loads, was not backed up:"
+  _fix="In the personal layer, from your terminal:"
+  _s="$(git status --porcelain -- "$_f")" || return 0
+  [ -n "$_s" ] || return 0
+  if [ "$cloud" = 1 ]; then echo "$_no only the computer backs it up, so make this change there"; return 0; fi
+  if [ -L "$_f" ] || [ ! -f "$_f" ] || [ ! -s "$_f" ]; then
+    echo "$_no it is missing, empty or a link. $_fix git checkout HEAD -- $_f brings back the last one; if you meant it, commit it there"
+    return 0
+  fi
+  case "$_s" in D*|U*|?U*|AA*) echo "$_no git has it removed or half merged. $_fix git status, then settle it there"; return 0 ;; esac
+  if git add -- "$_f" 2>/dev/null; then
+    _n="$(git diff --cached --numstat -- "$_f" | awk '{ print "+" $1 " -" $2 }')"
+    [ -n "$_n" ] || return 0   # another project's backup took it meanwhile
+    if git commit -q -m "preferences: updated" -- "$_f" >/dev/null 2>&1; then
+      prefs=1; echo "Also backing up $_f, which every project loads, in its own commit ($_n lines)"; return 0
+    fi
+    ! git diff --cached --quiet -- "$_f" || return 0
+  fi
+  echo "$_no git could not commit it; the next backup tries again"
+}
 
 [ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }
 cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" != true ] || cloud=1
@@ -60,7 +87,8 @@ first="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=A -
   "$(printf '%s\n' "$first" | capped)"
 if git diff --cached --quiet -- "$@"; then committed=0; else git commit -q -m "$msg" -- "$@"; committed=1; fi
 [ -z "$nested" ] || printf 'Not backed up (a git repo of its own inside the project folder):\n%s\n' "$(printf '%s\n' "$nested" | plain | capped)"
-kept="$( [ $committed = 0 ] || echo ' (the commit stays here)')"
+prefs_commit
+kept="$( [ $((committed + prefs)) = 0 ] || echo ' (what was committed stays here)')"
 up="refs/remotes/$remote/main"
 
 if [ "$cloud" = 1 ]; then
@@ -96,7 +124,7 @@ git fetch -q "$remote" "+refs/heads/main:$up" || die "could not reach $remote: n
 case "$(layer_position main "$up")" in
   same) echo "✓ nothing to back up for $name"; exit 0 ;;
   unrelated) die "the layer's main shares no history with its remote's: look at it from your terminal. Nothing pushed$kept" ;;
-  behind|apart) die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$( [ $committed = 0 ] || echo '; the commit stays on this computer')" ;;
+  behind|apart) die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$kept" ;;
 esac
 ahead="$(git log --format='%h %s' "$up..main" | plain)"
 printf 'Backing up to %s:\n%s\n' "$slug" "$(printf '%s\n' "$ahead" | sed 's/^/  /')"

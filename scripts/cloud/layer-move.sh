@@ -47,7 +47,7 @@ cross_stop() {
     _ways="$_ways
   · $_pj: open it and run personal-sync.sh there. No session there, or an Away running in it: from your terminal in the personal layer, git add -A -- projects/$_pj $_ex && git commit -m '$_pj: docs' -- projects/$_pj $_ex"
   done
-  # a layer file outside the project folders (the preferences): no project backs it up
+  # a layer file outside the project folders: committed by hand (bring refuses such a change before it gets here)
   ! printf '%s\n' "$1" | grep -qv '^projects/' || _ways="$_ways
   · a layer file of no project (outside projects/): commit it from your terminal in the personal layer"
   die "changes not backed up in another project that the cloud changed too (in $_in): $2. Each frees its own, then cloud.sh bring here again:${_ways:-
