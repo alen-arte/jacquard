@@ -24,28 +24,28 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/cloud/rule.sh"   # confined, layer_position
 
 # prefs_commit: run at the layer's top. preferences.md in a commit of its own when it changed, saying how many lines,
-# never which. Left out, saying why: in the cloud; missing, empty or a link (an accident here would reach every
+# never which. Left out, saying why: in the cloud; missing, blank or a link (an accident here would reach every
 # session); removed or half merged in git. Whatever happens to it, the project's backup goes on. Sets prefs (1: committed).
 prefs_commit() {
   prefs=0; _f=preferences.md; _no="⚠ $_f, which every project loads, was not backed up:"
   _fix="In the personal layer, from your terminal:"
-  _s="$(git status --porcelain -- "$_f")" || return 0
+  _s="$(git status --porcelain -- "$_f")" || { echo "$_no git could not read its state. $_fix git status"; return 0; }
   [ -n "$_s" ] || return 0
   if [ "$cloud" = 1 ]; then echo "$_no only the computer backs it up, so make this change there"; return 0; fi
-  if [ -L "$_f" ] || [ ! -f "$_f" ] || [ ! -s "$_f" ]; then
-    echo "$_no it is missing, empty or a link. $_fix git checkout HEAD -- $_f brings back the last one; if you meant it, commit it there"
-    return 0
+  if [ -L "$_f" ]; then echo "$_no it is a link, and your latest text may be in the file it points to: put the file itself back"; return 0; fi
+  if ! grep -q '[^[:space:]]' "$_f" 2>/dev/null; then
+    _way="git checkout HEAD -- $_f brings back the last one; if you meant it, commit it there"
+    # that step would lose a newer version git holds staged, and has nothing to bring back when none was committed
+    { git rev-parse -q --verify "HEAD:$_f" >/dev/null && git diff --cached --quiet -- "$_f"; } || _way="git status, then settle it there: git may hold a version not backed up"
+    echo "$_no it is missing or empty. $_fix $_way"; return 0
   fi
   case "$_s" in D*|U*|?U*|AA*) echo "$_no git has it removed or half merged. $_fix git status, then settle it there"; return 0 ;; esac
-  if git add -- "$_f" 2>/dev/null; then
-    _n="$(git diff --cached --numstat -- "$_f" | awk '{ print "+" $1 " -" $2 }')"
-    [ -n "$_n" ] || return 0   # another project's backup took it meanwhile
-    if git commit -q -m "preferences: updated" -- "$_f" >/dev/null 2>&1; then
-      prefs=1; echo "Also backing up $_f, which every project loads, in its own commit ($_n lines)"; return 0
-    fi
-    ! git diff --cached --quiet -- "$_f" || return 0
+  if git add -- "$_f" 2>/dev/null && git commit -q -m "preferences: updated" -- "$_f" >/dev/null 2>&1; then
+    prefs=1; _n="$(git show --numstat --format= HEAD -- "$_f" | awk '{ print "+" $1 " -" $2 }')"
+    echo "Also backing up $_f, which every project loads, in its own commit ($_n lines)"
+  elif [ -n "$(git status --porcelain -- "$_f")" ]; then   # else another project's backup took it meanwhile
+    echo "$_no git could not commit it; the next backup tries again. If it repeats, this shows why. $_fix git commit -m 'preferences: updated' -- $_f"
   fi
-  echo "$_no git could not commit it; the next backup tries again"
 }
 
 [ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }

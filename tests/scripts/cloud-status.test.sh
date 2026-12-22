@@ -31,6 +31,7 @@ cloud_commit "$cl" projects/other/index.md 'other from the cloud'
 cloud_send "$cl" main
 run status
 out_has 'layer.*3 commit' || fail "T4 the layer's new commits are counted: $(cat "$tmp/out")"
+out_has 'another of your computers' && fail "T4 no other computer is named without the preferences: $(cat "$tmp/out")"
 out_has 'projects/demo/index.md' || fail "T4 an instruction file is named: $(cat "$tmp/out")"
 out_has 'other project' && fail "T4 other projects' documents are not counted: $(cat "$tmp/out")"
 out_has 'cloud.sh bring$\|cloud.sh bring ' || fail "T4 the command that brings the layer: $(cat "$tmp/out")"
@@ -60,6 +61,11 @@ out_has 'cloud.sh bring --layer claude/outside' || fail "T5b a branch outside th
 out_has 'cloud.sh bring --layer claude/docs-b' || fail "T5b this project's branch is still named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring --layer claude/moved' || fail "T5b a move out of this project's folder is named: $(cat "$tmp/out")"
 out_has 'cloud.sh bring --layer claude/merged' || fail "T5b a merge bringing this project's file is named: $(cat "$tmp/out")"
+
+# T5c the preferences on the layer's main: said to come from another computer, whose backup includes them
+layer_branch claude/prefs; cloud_commit "$cl" preferences.md 'from the other computer'; cloud_send "$cl" main
+run status
+out_has 'another of your computers' || fail "T5c says where the preferences may come from: $(cat "$tmp/out")"
 
 # T6 status only reads: no branch here and no layer commit moved
 [ "$(heads)" = "$before" ] || fail "T6 status moved a branch or the layer"

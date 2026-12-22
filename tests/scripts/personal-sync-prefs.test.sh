@@ -13,7 +13,7 @@ psync 'R9: docs' || fail "F1 backup with changed preferences: $(cat "$tmp/out")"
 prefs_up | grep -q 'new rule' || fail "F1 the preferences went up"
 git --git-dir="$lr" log --format=%s -n 1 main -- preferences.md | grep -qx 'preferences: updated' || fail "F1 their commit says what it holds, not the project's message: $(sent | head -n 3)"
 git --git-dir="$lr" log --format=%s -n 1 main -- projects/demo | grep -qx 'R9: docs' || fail "F1 the project's commit keeps its message"
-[ "$(git --git-dir="$lr" log -n 1 --format= --name-only main -- preferences.md)" = preferences.md ] || fail "F1 the preferences' commit holds nothing else"
+[ "$(git --git-dir="$lr" log -n 1 --format= --name-only --full-diff main -- preferences.md)" = preferences.md ] || fail "F1 the preferences' commit holds nothing else"
 out_has 'preferences.md.*+1' || fail "F1 announces them with the lines changed: $(cat "$tmp/out")"
 out_has 'new rule' && fail "F1 their content is not printed"
 
@@ -49,7 +49,15 @@ kept_out() {
 mv "$layer/preferences.md" "$tmp/prefs"; kept_out F4-missing
 out_has 'git checkout HEAD -- preferences.md' || fail "F4 says how to get them back: $(cat "$tmp/out")"
 ln -s "$tmp/prefs" "$layer/preferences.md"; kept_out F4-link; rm "$layer/preferences.md"
-: > "$layer/preferences.md"; kept_out F4-empty; mv "$tmp/prefs" "$layer/preferences.md"
+out_has 'the file it points to' || fail "F4 a link's text may be elsewhere: $(cat "$tmp/out")"
+: > "$layer/preferences.md"; kept_out F4-empty
+printf '\n \n' > "$layer/preferences.md"; kept_out F4-blank; mv "$tmp/prefs" "$layer/preferences.md"
+# emptied while git holds a newer version, staged: never the step that would lose it
+cp "$layer/preferences.md" "$tmp/prefs"; echo staged-rule >> "$layer/preferences.md"; (cd "$layer" && git add preferences.md)
+: > "$layer/preferences.md"; kept_out F4-staged staged-rule
+out_has 'git checkout HEAD' && fail "F4 the step given would lose the staged version: $(cat "$tmp/out")"
+(cd "$layer" && git show :preferences.md) | grep -q staged-rule || fail "F4 the staged version is still there"
+(cd "$layer" && git reset -q); mv "$tmp/prefs" "$layer/preferences.md"
 # removed in git but still there, or half merged (a stash that does not fit leaves no mark but the file's)
 echo removed-one >> "$layer/preferences.md"; (cd "$layer" && git rm -q --cached preferences.md)
 kept_out F4-removed removed-one
@@ -64,8 +72,16 @@ kept_out F4-merged '<<<<'
 printf '#!/bin/sh\n! git diff --cached --name-only | grep -qx preferences.md\n' > "$layer/.git/hooks/pre-commit"
 chmod +x "$layer/.git/hooks/pre-commit"
 echo refused-once >> "$layer/preferences.md"; kept_out F5 refused-once
+out_has "git commit -m 'preferences: updated' -- preferences.md" || fail "F5 gives the way to see why: $(cat "$tmp/out")"
 rm "$layer/.git/hooks/pre-commit"; psync || fail "F5 the next backup: $(cat "$tmp/out")"
 prefs_up | grep -q refused-once || fail "F5 the next backup takes them"
+
+# F7 only the preferences were committed and the remote went ahead: the stop says that commit stays here
+cloud_session claude/f7; cloud_commit "$cl" projects/other/f7.md f7; cloud_send "$cl" main
+echo 'rule seven' >> "$layer/preferences.md"
+psync && fail "F7 stops when the remote went ahead"
+out_has 'what was committed stays here' || fail "F7 says so: $(cat "$tmp/out")"
+(cd "$layer" && git fetch -q origin && git reset -q --hard origin/main)
 
 # F6 a layer that ignores its preferences: they stay here and nothing stops
 (cd "$layer" && git rm -q --cached preferences.md && printf 'private.md\npreferences.md\n' > .gitignore && git add .gitignore && git commit -q -m 'ignore the preferences')

@@ -47,6 +47,7 @@ layer_detail() {
   [ -z "$_i" ] || echo "  ⚠ instruction files written in the cloud: $_i"
   _d="$(layer_deleted "$1" "$2")"; [ -z "$_d" ] || echo "  $_d"
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
+  _p="$(prefs_origin "$1" "$2")"; [ -z "$_p" ] || echo "  $_p"
 }
 
 # others_only <ref> <up>: run in the layer. 0 when every file the branch's own commits touch (a move as both its

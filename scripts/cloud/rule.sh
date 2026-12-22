@@ -82,6 +82,13 @@ layer_deleted() {
   [ "$_n" = 0 ] || echo "$_n file(s) deleted in the cloud"
 }
 
+# prefs_origin <base> <tip>: run in the layer. One line when the preferences change from base to tip: the cloud never
+# backs them up, so they most likely come from another computer. Nothing when they do not.
+prefs_origin() {
+  git diff --quiet "$1" "$2" -- preferences.md ||
+    echo "preferences.md may come from another of your computers, whose backup includes it."
+}
+
 # layer_instructions <base> <tip>: run in the layer. The files from base to tip that every session loads or obeys: the
 # preferences, a project's index, project file, Away profile, roles and Away briefs, a document that gains an @ import,
 # a script. One line, plain; nothing when none.
