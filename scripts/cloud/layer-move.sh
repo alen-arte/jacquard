@@ -1,13 +1,9 @@
 # Jacquard cloud sync, sourced by cloud.sh before bring.sh: how the layer's main moves (layer_forward, bring_layer_branch)
 # while every project's changes not backed up stay as they are. Needs common-core.sh (die, plain), common.sh
-# (project_ok, capped_line), bring.sh's safe_git (set before any of these runs), cloud.sh's tmpd and name.
+# (project_ok, capped_line), rule.sh (both_files), layer-git.sh, cloud.sh's tmpd and name.
 
-# both_changed <base> <a> <b>: the files changed both from base to a and from base to b, on one line, plain
-both_changed() {
-  git -c core.quotePath=false diff --name-only --no-renames "$1" "$2" | sort > "$tmpd/ours"
-  git -c core.quotePath=false diff --name-only --no-renames "$1" "$3" | sort > "$tmpd/theirs"
-  comm -12 "$tmpd/ours" "$tmpd/theirs" | plain | capped_line
-}
+# both_changed <base> <a> <b>: both_files (rule.sh) on one line, plain
+both_changed() { both_files "$@" | plain | capped_line; }
 
 # Each project sees only its own: the layer's changes not backed up (any project's) never stop a bring, and are never
 # set aside or touched. The new main is worked out in a worktree of its own; main then moves as a checkout does, which
@@ -20,7 +16,7 @@ layer_build() {
   _wt="$tmpd/layer-build"
   git worktree prune   # what an interrupted run left, once its folder is gone
   git $safe_git worktree add -q --detach "$_wt" "$1" >/dev/null 2>&1 || return 1
-  if (cd "$_wt" && if [ "$2" = rebase ]; then git $safe_git rebase -q "$3"; else git $safe_git merge -q --no-edit -m "$4" "$3"; fi) >/dev/null 2>&1
+  if (cd "$_wt" && if [ "$2" = rebase ]; then layer_git rebase -q "$3"; else layer_git merge -q --no-edit -m "$4" "$3"; fi) >/dev/null 2>&1
   then _new="$(cd "$_wt" && git rev-parse HEAD)"; else _new=""; fi
   git worktree remove --force --force "$_wt" >/dev/null 2>&1 || rm -rf "$_wt"; git worktree prune
   [ -n "$_new" ] && printf '%s\n' "$_new"

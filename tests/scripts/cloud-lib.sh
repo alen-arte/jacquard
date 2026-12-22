@@ -23,11 +23,13 @@ case "$*" in
   *collaborators*) echo "${GH_COLLABORATORS:-1}" ;;
 esac
 EOF
-# ssh to github.com runs the git command on the local bare repo with the same path
+# ssh to github.com runs the git command on the local bare repo with the same path; before it, $tmp/on-git <command>
+# <repo> when a test leaves one (another session getting there first, GitHub refusing)
 cat > "$tmp/bin/ssh" <<'EOF'
 #!/bin/sh
 for a; do c="$a"; done
 eval "set -- $c"
+[ ! -x "$GH_STATE/on-git" ] || "$GH_STATE/on-git" "$1" "$2" || exit 1
 exec git "${1#git-}" "$GH_STATE/remotes/$2"
 EOF
 chmod +x "$tmp/bin/gh" "$tmp/bin/ssh"
@@ -91,14 +93,20 @@ esc="$(printf '\033')"; c1="$(printf '\302\233')"; bidi="$(printf '\342\200\256'
 raw_controls() { grep -q "$esc" "$tmp/out" || grep -q "$(printf '\007')" "$tmp/out" || LC_ALL=C grep -q -e "$c1" -e "$bidi" "$tmp/out"; }
 
 # cloud_session <claude/…> [<start branch>]: a cloud session's clones, both on that branch, the project's from <start>
-# (default main), the layer's from main. Sets cs and cl.
+# (default main), the layer's from main, its history cut short as the cloud's is. Sets cs and cl.
 cloud_session() {
   cs="$tmp/cloud-$$-${1##*/}/demo"; cl="$tmp/cloud-$$-${1##*/}/jacquard-personal"
-  git clone -q -b "${2:-main}" "$url" "$cs"; git clone -q "$lurl" "$cl"
+  git clone -q -b "${2:-main}" "$url" "$cs"; git clone -q --depth 1 --no-single-branch "$lurl" "$cl"
   (cd "$cs" && git switch -q -c "$1"); (cd "$cl" && git switch -q -c "$1")
 }
 # in_cloud <dir> <command…>: runs a command in a cloud clone, as a cloud session would
 in_cloud() { (_d="$1"; shift; cd "$_d" && CLAUDE_CODE_REMOTE=true JACQUARD_LOCAL_DIR=notes JACQUARD_PERSONAL="$cl" "$@"); }
+# other_session <file in the layer> <text> [<branch>]: another session's commit on the layer's main (or on that branch,
+# grown from main as it is now)
+other_session() {
+  rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+  cloud_commit "$tmp/os" "$1" "$2" "other: ${1##*/}"; cloud_send "$tmp/os" "${3:-main}"
+}
 # cloud_link: the project clone's local folder, as the cloud's session start links it
 cloud_link() { ln -s "$cl/projects/demo" "$cs/notes"; printf '/notes\n' >> "$cs/.git/info/exclude"; }
 # cloud_commit <dir> <file> <text> [message]: a commit in a cloud clone, the file's parent folders made

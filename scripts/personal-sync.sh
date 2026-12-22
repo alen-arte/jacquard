@@ -7,21 +7,25 @@
 #     projects' changes are left as they are, unnamed: each project sees only its own) and, on the computer, the
 #     preferences every project loads, when they changed, in a commit of their own (prefs_commit). The layer's other
 #     loose files are backed up by hand;
-#   - pushes main fast-forward only, after listing what goes up; it never merges or rebases.
-# On the computer: the layer is on main, and the remote is a private GitHub repo with no other collaborators; when the
-# remote went ahead, it fetches and stops.
+#   - pushes main fast-forward only, listing what goes up.
+# On the computer: the layer is on main, and the remote is a private GitHub repo with no other collaborators; it never
+# merges or rebases: when the remote went ahead, it fetches and stops.
 # In a cloud session (the layer is the second repo attached to it, on the session's own branch; no gh there): never
 # a change to the project's cloud-session.json, which the computer writes; only this project's plain documents go to
-# the layer's main (cloud/rule.sh › confined); when the layer's main moved since the session started, the session's
-# own claude/… layer branch goes up instead (claude/layer-<name>-<commit> when the layer here is on another branch),
-# with the same check, for the computer to bring (cloud.sh bring --layer).
-# Usage (inside the project repo): personal-sync.sh ['message']   default message: "<name>: docs"
-# Exit 0: backed up, or nothing to back up · 1: refused (nothing pushed) · 2: usage.
+# the layer's main (cloud/rule.sh › confined), joined first with what other sessions left there (cloud/save.sh). The
+# same lines changed on both sides wait for the user, with this session's commits already safe on a claude/ branch.
+# Usage (inside the project repo):
+#   personal-sync.sh ['message']             default message: "<name>: docs"
+#   personal-sync.sh --start ['message']     cloud only: first brings what other sessions left (cloud/start.sh)
+#   personal-sync.sh --closing ['message']   an Away block's own closing, with nobody there to choose between two
+#                                            versions: in the cloud, this session's stay on its branch, all else as it was
+# Exit 0: backed up, set aside on a branch, or nothing to back up · 1: refused (nothing pushed) · 2: usage ·
+# 3 (cloud): a join waits for the user.
 set -eu
-here="$(cd "$(dirname "$0")" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
 . "$here/common-core.sh"   # die, plain, capped, local_folder, away_active; clears GIT_* paths
 . "$here/common.sh"   # layer_project, layer_ready, private_remote
-. "$here/cloud/rule.sh"   # confined, layer_position
+. "$parts/rule.sh"   # layer_position; its parts in the cloud use more
 
 # prefs_commit: run at the layer's top. preferences.md in a commit of its own when it changed, saying how many lines,
 # never which. Left out, saying why: in the cloud; missing, blank or a link (an accident here would reach every
@@ -48,21 +52,37 @@ prefs_commit() {
   fi
 }
 
-[ $# -le 1 ] || { echo "usage: ${0##*/} ['message']" >&2; exit 2; }
+start=0; closing=0
+case "${1:-}" in --start) start=1; shift ;; --closing) closing=1; shift ;; esac
+case "$#:${1:-}" in 0:|1:|1:[!-]*|1:-[!-]*) ;; *) echo "usage: ${0##*/} [--start | --closing] ['message']" >&2; exit 2 ;; esac
 cloud=0; [ "${CLAUDE_CODE_REMOTE:-}" != true ] || cloud=1
+[ "$start$cloud" != 10 ] || die "--start is for a cloud session; on the computer: cloud.sh status, then cloud.sh bring. Nothing done"
 repo="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo: run this inside a Jacquard project"
 cd "$repo"
 local_folder
 layer_project   # the link ends exactly at <layer>/projects/<name>
 ! away_active "$proj" || die "an Away block is running in this project: the backup waits for Present"
 
-# the layer: a repo of its own, nothing half done; on the computer, on main
+msg="$(printf '%s\n' "${1:-}" | plain | cut -c1-200 | sed -n '1,20p')"
+[ -n "$(printf '%s' "$msg" | tr -d ' \n')" ] || msg="$name: docs"
 cd "$layer"
+# a git repo of its own inside the folder cannot travel inside this one: left out and named
+nested="$(find "projects/$name" -mindepth 2 -name .git -prune -print | sed 's#/\.git$##')"
+set -- "projects/$name" ":(exclude,icase)projects/$name/migration-backup"   # a kit update's backup: a local safety net
+while IFS= read -r d; do [ -z "$d" ] || set -- "$@" ":(exclude)$d"; done <<EOF
+$nested
+EOF
+if [ "$cloud" = 1 ]; then
+  command -v iconv >/dev/null || die "iconv is missing: nothing done"
+  tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
+  for _part in layer-git ignored inbound layer-move meet save start; do . "$parts/$_part.sh"; done
+  settle "$@"
+fi
+# the layer: a repo of its own, nothing half done; on the computer, on main
 if [ "$cloud" = 1 ]; then layer_ready any; else layer_ready; fi
 branch="$lbranch"; remote="$lrem"
 git remote get-url "$remote" >/dev/null 2>&1 || die "the personal layer has no remote $remote: nothing done"
 if [ "$cloud" = 1 ]; then
-  command -v iconv >/dev/null || die "iconv is missing: nothing done"
   [ -z "$(git status --porcelain -- "projects/$name/cloud-session.json")" ] ||
     die "projects/$name/cloud-session.json changed here, and only the computer writes it (cloud.sh setup): put it back as it was, then run this again. Nothing done"
 else
@@ -72,14 +92,6 @@ else
 fi
 
 # commit this project's folder only (the pathspec keeps anything else already staged out of it)
-msg="$(printf '%s\n' "${1:-}" | plain | cut -c1-200 | sed -n '1,20p')"
-[ -n "$(printf '%s' "$msg" | tr -d ' \n')" ] || msg="$name: docs"
-# a git repo of its own inside the folder cannot travel inside this one: left out and named
-nested="$(find "projects/$name" -mindepth 2 -name .git -prune -print | sed 's#/\.git$##')"
-set -- "projects/$name" ":(exclude,icase)projects/$name/migration-backup"   # a kit update's backup: a local safety net
-while IFS= read -r d; do [ -z "$d" ] || set -- "$@" ":(exclude)$d"; done <<EOF
-$nested
-EOF
 git add -A -- "$@"
 # files backed up for the first time also reach every later cloud session: named, so real data can still be ignored
 first="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=A -- "$@" | plain)"
@@ -89,44 +101,27 @@ if git diff --cached --quiet -- "$@"; then committed=0; else git commit -q -m "$
 [ -z "$nested" ] || printf 'Not backed up (a git repo of its own inside the project folder):\n%s\n' "$(printf '%s\n' "$nested" | plain | capped)"
 prefs_commit
 kept="$( [ $((committed + prefs)) = 0 ] || echo ' (what was committed stays here)')"
-up="refs/remotes/$remote/main"
+up_ref="refs/remotes/$remote/main"
 
-if [ "$cloud" = 1 ]; then
-  git fetch -q "$remote" "+refs/heads/main:$up" 2>/dev/null || die "could not reach $remote: nothing pushed$kept"
-  [ -n "$(git rev-list -n 1 "$up..HEAD")" ] || { echo "✓ nothing to back up for $name"; exit 0; }
-  base="$(git merge-base "$up" HEAD)" || die "the layer here shares no history with its remote's main: nothing pushed$kept"
-  confined "$base" HEAD "$name" ||
-    die "the layer here holds changes besides $name's plain documents (above): from the cloud only those go up. Nothing pushed$kept"
-  why="the layer's main moved since this session started"
-  if [ "$(layer_position HEAD "$up")" = ahead ]; then
-    printf "Backing up to the layer's main:\n%s\n" "$(git log --format='%h %s' "$up..HEAD" | plain | sed 's/^/  /')"
-    git push -q "$remote" HEAD:refs/heads/main 2>/dev/null && { echo "✓ personal layer backed up"; exit 0; }
-    why="could not send to the layer's main (its remote refused, or another session moved it just now)"
-  fi
-  # main cannot take it: the work goes up on a claude/ branch the computer brings
-  case "$branch" in claude/*) lb="$branch" ;; *) lb="claude/layer-$name-$(git rev-parse --short=8 HEAD)" ;; esac
-  git push -q "$remote" "HEAD:refs/heads/$lb" || die "could not back up to the layer's $lb either: nothing pushed$kept"
-  echo "⚠ $why: backed up on the layer's $lb instead. On the computer: cloud.sh bring --layer $lb"
-  exit 0
-fi
+if [ "$cloud" = 1 ]; then if [ "$start" = 1 ]; then begin; else save; fi; exit 0; fi
 
 # on the computer: push main, fast-forward only, after saying what goes up
 st=0; git ls-remote --exit-code "$remote" refs/heads/main >/dev/null 2>&1 || st=$?
 [ $st = 0 ] || [ $st = 2 ] || die "could not reach $remote: nothing pushed$kept"
 if [ $st = 2 ]; then   # first backup: the remote has no main yet
-  git update-ref -d "$up" 2>/dev/null || true
+  git update-ref -d "$up_ref" 2>/dev/null || true
   ahead="$(git log --format='%h %s' main | plain)"
   printf 'First backup to %s (%s commits)\n' "$slug" "$(printf '%s\n' "$ahead" | grep -c .)"
   git push -q "$remote" refs/heads/main:refs/heads/main
   echo "✓ personal layer backed up"; exit 0
 fi
-git fetch -q "$remote" "+refs/heads/main:$up" || die "could not reach $remote: nothing pushed$kept"
-case "$(layer_position main "$up")" in
+git fetch -q "$remote" "+refs/heads/main:$up_ref" || die "could not reach $remote: nothing pushed$kept"
+case "$(layer_position main "$up_ref")" in
   same) echo "✓ nothing to back up for $name"; exit 0 ;;
   unrelated) die "the layer's main shares no history with its remote's: look at it from your terminal. Nothing pushed$kept" ;;
   behind|apart) die "the layer's remote has commits this computer does not have: bring them in first with cloud.sh bring, which checks what came (from a cloud session or another computer), then run this again. Nothing pushed$kept" ;;
 esac
-ahead="$(git log --format='%h %s' "$up..main" | plain)"
+ahead="$(git log --format='%h %s' "$up_ref..main" | plain)"
 printf 'Backing up to %s:\n%s\n' "$slug" "$(printf '%s\n' "$ahead" | sed 's/^/  /')"
 git push -q "$remote" refs/heads/main:refs/heads/main
 echo "✓ personal layer backed up"

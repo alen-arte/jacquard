@@ -72,6 +72,12 @@ layer_position() {
   elif git merge-base "$1" "$2" >/dev/null 2>&1; then echo apart
   else echo unrelated; fi
 }
+# both_files <base> <a> <b>: the files changed both from base to a and from base to b, as git lists them, one per line
+both_files() {
+  git -c core.quotePath=false diff --name-only --no-renames "$1" "$2" | sort > "$tmpd/ours"
+  git -c core.quotePath=false diff --name-only --no-renames "$1" "$3" | sort > "$tmpd/theirs"
+  comm -12 "$tmpd/ours" "$tmpd/theirs"
+}
 # crossed <a> <b>: a and b have a crossed history (several merge bases): a check that reads one base can miss what
 # the merge brings
 crossed() { [ "$(git merge-base --all "$1" "$2" | grep -c .)" != 1 ]; }

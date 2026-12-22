@@ -28,35 +28,26 @@ psync && fail "C3 the backup takes a change to cloud-session.json"
 out_has 'cloud-session.json' || fail "C3 says why: $(cat "$tmp/out")"
 rm -f "$cl/projects/demo/cloud-session.json"; psync || fail "C3 then the backup goes on: $(cat "$tmp/out")"
 
-# C4 the layer's main moved meanwhile: the session's own layer branch goes up instead, with the computer's command
-cloud_session claude/c4; cloud_commit "$cl" projects/demo/docs/c4.md other-session; cloud_send "$cl" main
-cloud_session claude/c4b; cloud_link; (cd "$cl" && git reset -q --hard HEAD~1)
-echo late > "$cl/projects/demo/docs/late.md"; m="$(rmain)"
-psync || fail "C4 the backup fails: $(cat "$tmp/out")"
-[ "$(rmain)" = "$m" ] || fail "C4 the layer's main is not overwritten"
-git --git-dir="$lr" rev-parse -q --verify claude/c4b >/dev/null || fail "C4 the session's layer branch went up"
-out_has 'cloud.sh bring --layer claude/c4b' || fail "C4 names the computer's command: $(cat "$tmp/out")"
-
-# C4b the layer here on main, or on a branch that is not claude/…, when main moved: it goes up on a claude/ branch
-# named after the project and the commit, which the computer's bring --layer takes
-for start in main work; do
-  cloud_session "claude/c4-$start"; cloud_link; (cd "$cl" && git switch -q main && { [ "$start" = main ] || git switch -q -c work; })
-  cloud_commit "$cl" projects/demo/docs/moved.md "moved by $start"
-  cloud_send "$cl" main   # another session moved main
-  (cd "$cl" && git reset -q --hard HEAD~1); m="$(rmain)"
-  echo "late $start" > "$cl/projects/demo/docs/late-$start.md"
-  psync || fail "C4b ($start) the backup fails: $(cat "$tmp/out")"
-  [ "$(rmain)" = "$m" ] || fail "C4b ($start) the layer's main is not overwritten"
+# C4 the layer's main refuses it with the layer here on main, or on a branch that is not claude/…: it goes up on a
+# claude/ branch named after the project and the commit, which the next session and the computer's bring --layer take
+printf '#!/bin/sh\nwhile read o n ref; do [ "$ref" != refs/heads/main ] || exit 1; done\n' > "$lr/hooks/pre-receive"
+chmod +x "$lr/hooks/pre-receive"
+for on in main work; do
+  cloud_session "claude/c4-$on"; cloud_link; (cd "$cl" && git switch -q main && { [ "$on" = main ] || git switch -q -c work; })
+  m="$(rmain)"; echo "late $on" > "$cl/projects/demo/docs/late-$on.md"
+  psync || fail "C4 ($on) the backup fails: $(cat "$tmp/out")"
+  [ "$(rmain)" = "$m" ] || fail "C4 ($on) the layer's main did not move"
   b="$(sed -n 's/.*cloud\.sh bring --layer \(claude\/layer-demo-[0-9a-f]*\).*/\1/p' "$tmp/out")"
-  [ -n "$b" ] && git --git-dir="$lr" rev-parse -q --verify "$b" >/dev/null || fail "C4b ($start) a claude/layer-demo-<commit> branch went up and is named: $(cat "$tmp/out")"
+  [ -n "$b" ] && git --git-dir="$lr" rev-parse -q --verify "$b" >/dev/null || fail "C4 ($on) a claude/layer-demo-<commit> branch went up and is named: $(cat "$tmp/out")"
 done
+rm -f "$lr/hooks/pre-receive"
 
-# C4d the fallback branch carries only this project's plain documents, as the computer's bring --layer requires
-cloud_session claude/c4d; cloud_link
-cloud_commit "$cl" projects/demo/docs/c4d.md other-session; cloud_send "$cl" main
-(cd "$cl" && git reset -q --hard HEAD~1); cloud_commit "$cl" preferences.md 'by hand'; echo z >> "$cl/projects/demo/project.md"
-psync && fail "C4d the fallback sends a change outside the project's folder"
-git --git-dir="$lr" rev-parse -q --verify claude/c4d >/dev/null && fail "C4d nothing went up"
+# C4b options: an unknown one is a usage error, never a message; --start is not for the computer
+cloud_session claude/c4b; cloud_link; h="$(cd "$cl" && git rev-parse HEAD)"; echo z >> "$cl/projects/demo/project.md"
+psync --strat; [ $? = 2 ] || fail "C4b an unknown option is not a usage error"
+[ "$(cd "$cl" && git rev-parse HEAD)" = "$h" ] || fail "C4b nothing was committed"
+(cd "$w" && sh "$sync" --start > "$tmp/out" 2>&1) && fail "C4b --start runs on the computer"
+out_has 'cloud.sh' || fail "C4b names the computer's command: $(cat "$tmp/out")"
 
 # C5 a commit in the session's layer branch outside this project's folder: nothing goes to main
 cloud_session claude/c5; cloud_link; cloud_commit "$cl" preferences.md 'by hand'; m="$(rmain)"

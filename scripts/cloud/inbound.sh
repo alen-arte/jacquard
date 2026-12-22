@@ -2,7 +2,7 @@
 # bring.sh lets git write anything, all on what will land (landing). code_runs (and ignored.sh's unignores) name what
 # the user may say yes to; no_overwrite refuses what would replace, delete or start following something git does not
 # follow here (never accepted). Needs common-core.sh (plain, capped, lower), ignored.sh (sim_now, ignored_in, unquoted,
-# spec), bring.sh's safe_git and cloud.sh's tmpd.
+# spec), layer-git.sh's safe_git and the caller's tmpd.
 
 # landing <tip>: the tree this repo's files will hold once tip comes in by a merge: tip's own when HEAD is part of it;
 # else the merge's, worked out by git without touching anything here, with the settings the merge then uses (a crossed

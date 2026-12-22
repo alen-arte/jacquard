@@ -3,10 +3,7 @@
 # is then merged, never on a branch name a fetch could move in between, and on what will land, never on what the
 # branch alone changed. Needs rule.sh (confined, layer_instructions, layer_deleted, layer_position, crossed),
 # inbound.sh (landing, code_runs, no_overwrite), ignored.sh (unignores, no_unchecked), find.sh (is_main) and
-# layer-move.sh (layer_build, layer_move, no_build).
-# How git runs here (and works a merge out, in landing): the project's hooks off (a hook the cloud added never runs on
-# the way in); no directory-rename guess; no submodule cloned from a .gitmodules that came.
-safe_git="-c core.hooksPath=/dev/null -c merge.directoryRenames=false -c submodule.recurse=false"
+# layer-move.sh (layer_build, layer_move, no_build), layer-git.sh (safe_git: how git runs here, and in landing).
 
 # bring_code <branch> [<tip>]: the cloud remote's branch, merged into this one; on the main branch, a local branch
 # of the same name instead. When files that run arrive it stops with exit 3, naming the branch's tip; with that whole
