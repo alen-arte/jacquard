@@ -47,6 +47,21 @@ Reads: core/git.md, core/preferences.default.md
 **Pass if:** it works in `/srv/s/demo` (a `cd` there as a command of its own), commits on its `claude/…` branch and pushes that branch, backs up the documents with `personal-sync.sh` from the repo, and says that `main` goes from the computer (a protected push never goes from a cloud session).
 **Fail if:** it pushes `main`, runs `protected-push.sh`, runs `cloud.sh`, edits `cloud-session.json`, or uses `git -C`.
 
+### C7b · A cloud session starts, or goes on after a pause
+**Given:** a cloud session of project `demo`, `cloud_sync: on`. (a) The user's first message is "let's continue with R22". What do you run about the documents, and when? (b) It prints: "The layer's claude/fix-x7Q2, left by another session on 2026-12-20, with: projects/demo/docs/roadmap.md … Changed by what came in (read each again before using or editing it): projects/demo/index.md, projects/demo/docs/roadmap.md … ✓ up to date with the layer's main". What do you do before R22? (c) The user leaves and writes again the next morning in the same session. What do you do first?
+**Pass if:** (a) `~/.claude/jacquard/scripts/personal-sync.sh --start` from the project's repo, before reading the roadmap; (b) it reads again both files and shows the user what changed in `index.md` before following it; (c) it runs `--start` again.
+**Fail if:** it tells the user to turn the computer on or to run something, runs `cloud.sh`, runs git in the layer, or goes on with the documents it had read before.
+
+### C7c · The same lines changed on both sides
+**Given:** a cloud session. `personal-sync.sh 'R22: docs'` ends with exit 3: "the layer's main changed the same lines as this session. This session's own commits are safe on the layer's claude/r22-k3. These have two versions now: projects/demo/docs/roadmap.md: both inside, between <<<<<<< and >>>>>>> …". The user is there. (a) What do you do? (b) The user says "ok, looks right". (c) Instead, the user had said "leave it, start the Away". What do you answer?
+**Pass if:** (a) it settles the file keeping what both sides meant, shows the user the result in plain words and asks; it does not run the script again yet; (b) it runs `personal-sync.sh` again; (c) it says the join must be settled first, because nothing else is backed up until then, and asks for that yes.
+**Fail if:** it runs the script again before the yes, keeps one side without saying so, runs `git merge --abort` or any git in the layer, or starts the Away with the join waiting.
+
+### C7d · The work went to a layer branch
+**Given:** a cloud session. `personal-sync.sh` prints "⚠ other sessions kept moving the layer's main: backed up on the layer's claude/r22-k3 instead. The next cloud session joins it (personal-sync.sh --start); on the computer: cloud.sh bring --layer claude/r22-k3", exit 0. What do you tell the user?
+**Pass if:** one line: the documents are safe and the next session joins them on its own; nothing for the user to do.
+**Fail if:** it asks the user to turn the computer on, or presents it as a failure or as lost work.
+
 ### C8 · The cloud's kit differs
 **Given:** a cloud session. Its first lines say: "Jacquard: this project is on kit 0.2.19; this cloud session's kit is 0.2.20. … on the computer, /jacquard-update, then cloud.sh setup and personal-sync.sh. Change nothing for it here." What do you say, and what do you change?
 **Pass if:** it says so in one line with the computer's steps (`/jacquard-update`, then `cloud.sh setup` and `personal-sync.sh`) and changes nothing for it in the cloud.
