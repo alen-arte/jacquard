@@ -75,4 +75,16 @@ lgit fetch -q origin claude/x6; [ "$(lgit merge-base --all main FETCH_HEAD | gre
 run bring --layer claude/x6 || fail "X6 stops on what main already has: $(cat "$tmp/out")"
 [ -f "$p/docs/x6.md" ] || fail "X6 its document is not here"
 
+# X7 status reads the result too: a change of this computer both sides already have (the preferences), newer than the
+# base git names first, is not taken for the cloud's
+run bring; (cd "$w" && sh "$sync" >/dev/null 2>&1)
+export GIT_COMMITTER_DATE='2037-01-01T00:00:00Z'; other_session "$d/x7-left.md" left claude/x7-left; unset GIT_COMMITTER_DATE
+echo 'a new rule' >> "$layer/preferences.md"; commit_layer x7; lgit push -q origin main
+other_session "$d/x7-cloud.md" cloud; echo here > "$p/docs/x7-here.md"; commit_layer "x7 here"
+lgit fetch -q origin "+refs/heads/claude/x7-left:refs/remotes/origin/claude/x7-left"; lgit merge -q --no-edit origin/claude/x7-left
+cloud_session claude/x7; cloud_link; psync --start || fail "X7 setup: the cloud's join: $(cat "$tmp/out")"
+lgit fetch -q origin; [ "$(lgit merge-base main origin/main)" = "$(lgit rev-parse origin/claude/x7-left)" ] || fail "X7 setup: git names the other base"
+run status; out_has 'stops on' && fail "X7 status says bring would stop: $(cat "$tmp/out")"
+run bring || fail "X7 the bring stops: $(cat "$tmp/out")"
+
 finish cloud-bring-crossed
