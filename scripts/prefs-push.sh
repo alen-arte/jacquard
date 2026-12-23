@@ -37,19 +37,19 @@ why="$(prefs_problem)"
 blob="$(git hash-object -w -- "$prefs_file")"   # read once: what is checked is what goes up
 [ "$blob" = "$seen" ] || die "$prefs_file changed since the user saw it: run personal-sync.sh, show them the lines again, and use the id it prints. Nothing pushed"
 
-prefs_of() { git rev-parse -q --verify "$1:$prefs_file" || echo none; }
 main_now || die "could not reach the layer's main: nothing pushed"
+prefs_apart
 try=1
 while :; do
-  on_main="$(prefs_of "$up")"
+  on_main="$(prefs_at "$up")"
   [ "$on_main" != "$blob" ] || break
-  if [ "$on_main" != "$(prefs_of HEAD)" ]; then
+  if [ "$on_main" != "$(prefs_at HEAD)" ]; then
     echo "The preferences also changed on the layer's main since this session read them:"
-    show_diff HEAD "$up" -- "$prefs_file"
+    whole=1; show_diff HEAD "$up" -- "$prefs_file"; whole=0
     die "nothing pushed. Run personal-sync.sh --start, which joins both changes in the file here, then show the user the lines it prints: they are not what they said yes to"
   fi
   new="$(export GIT_INDEX_FILE="$tmpd/index"; git read-tree "$up" && git update-index --add --cacheinfo "100644,$blob,$prefs_file" &&
-    git commit-tree -p "$up" -m "preferences: updated" "$(git write-tree)")" || die "git could not make the commit: nothing pushed"
+    git commit-tree -p "$up" -m "$prefs_msg" "$(git write-tree)")" || die "git could not make the commit: nothing pushed"
   if git push -q "$remote" "$new:refs/heads/main" 2>/dev/null; then git update-ref "$up_ref" "$new"; up="$new"; break; fi
   was="$up"
   main_now || die "could not reach the layer's main: nothing pushed"

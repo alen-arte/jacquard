@@ -3,6 +3,16 @@
 # (layer_position, crossed). Needs common-core.sh, common.sh (project_ok) and iconv.
 tab="$(printf '\t')"
 
+prefs_file=preferences.md; prefs_msg="preferences: updated"   # the preferences every project loads, at the layer's top
+# marked: 0 when the text on stdin still holds two versions as git leaves them: its three marks, in order
+marked() { awk '/^<<<<<<< / { s = 1 } s == 1 && /^=======\r?$/ { s = 2 } s == 2 && /^>>>>>>> / { f = 1 } END { exit !f }'; }
+# prefs_bad: the preferences' text on stdin: why it cannot be what every session loads, or nothing
+prefs_bad() {
+  _pt="$(cat)"
+  if [ -z "$(printf '%s' "$_pt" | tr -d ' \t\r\n')" ]; then echo "it is blank"
+  elif printf '%s\n' "$_pt" | marked; then echo "it still holds two versions, between <<<<<<< and >>>>>>>: write what should stay"; fi
+}
+
 # doc_problem <name inside a project folder>: why that name may not come from the cloud, or nothing.
 # - unusual: a leading colon, a control character, a quote or a backslash (git quotes such names), a name that is not
 #   valid UTF-8, or one plain would change (C1 controls, bidi overrides, in any locale);
@@ -36,9 +46,9 @@ secret_shape() {
 # named (the layer's main, where only prefs-push.sh and a computer's backup change them), also the preferences, unless
 # deleted, blank or not a plain file.
 confine_problem() {
-  if [ "$2" = preferences.md ] && [ -z "${3:-}" ]; then
-    { [ "$1" = 100644 ] && git cat-file blob "${4:-none}" 2>/dev/null | grep -q '[^[:space:]]'; } ||
-      echo "deleted, blank or not a plain file, and every project loads it"
+  if [ "$2" = "$prefs_file" ] && [ -z "${3:-}" ]; then
+    { [ "$1" = 100644 ] && [ -z "$(git cat-file blob "${4:-none}" 2>/dev/null | prefs_bad)" ]; } ||
+      echo "deleted, blank, with two versions inside or not a plain file, and every project loads it"
     return
   fi
   case "$2" in projects/?*/?*) ;; *) echo "outside the project folders"; return ;; esac
@@ -55,10 +65,10 @@ confine_problem() {
   doc_problem "$_r"
 }
 
-# confined <base> <tip> [<project>]: run in the layer. 0 when every change from base to tip passes confine_problem;
+# confined <base> <tip> [<project> [<pathspec>]]: run in the layer. 0 when every change from base to tip passes confine_problem;
 # else prints each problem, plain and capped, and returns 1 (also when git cannot compare them).
 confined() {
-  _raw="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" -- 2>/dev/null)" || { echo "  git could not compare them"; return 1; }
+  _raw="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" -- ${4:+"$4"} 2>/dev/null)" || { echo "  git could not compare them"; return 1; }
   _bad="$(printf '%s\n' "$_raw" | sed '/^$/d' | while IFS= read -r _l; do
     _m="${_l%%"$tab"*}"; _f="${_l#*"$tab"}"
     _o="$(printf '%s' "$_m" | cut -d' ' -f4)"; _m="$(printf '%s' "$_m" | cut -d' ' -f2)"

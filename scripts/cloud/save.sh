@@ -9,7 +9,8 @@ main_now() { git fetch -q "$remote" "+refs/heads/main:$up_ref" 2>/dev/null && up
 come_forward() {
   _w="$(in_place "$up")"
   [ -z "$_w" ] || { echo "⚠ $the_main brings files that are already here and git does not follow ($_w): move or rename them, then run this again. Nothing changed here"; return 1; }
-  prefs_aside "$up"; _ff=0; layer_git merge -q --ff-only "$up" >/dev/null 2>&1 || _ff=1; prefs_back
+  if [ "$closing" = 1 ] && prefs_clash "$up"; then echo "⚠ the same lines of $prefs_file changed here and on $the_main, and nobody is here to choose. Nothing changed here; the next session joins them (personal-sync.sh --start)"; return 1; fi
+  prefs_aside "$up"; _ff=0; layer_git merge -q --ff-only "$up" >/dev/null 2>&1 || _ff=1; prefs_back; prefs_done
   [ "$_ff" = 1 ] || return 0
   _w="$(layer_cross HEAD "$up" | capped_line)"
   echo "⚠ $the_main could not come in${_w:+: changes here that are not backed up are in files it changes too ($_w)}. Nothing changed here"; return 1
@@ -31,6 +32,7 @@ send() {
       case "$_pos" in same|behind) sent=1; return 0 ;; esac
       [ "$_pos" != unrelated ] || die "the layer here shares no history with its remote's main: nothing pushed$kept"
     fi
+    prefs_apart
     own_plain "$up" HEAD ||
       die "a commit in the layer here holds more than $name's plain documents (above), and deleting it now would leave it in the history: from the cloud nothing of this session's layer branch goes up. Tell the user: a new session, with these documents' text carried over by hand. Nothing pushed$kept"
     if [ "$_pos" = apart ]; then
@@ -59,7 +61,12 @@ send() {
 # save: personal-sync.sh in a cloud session
 save() {
   main_now || die "could not reach $remote: nothing pushed$kept"
-  [ -n "$(git rev-list -n 1 "$up..HEAD")" ] || { echo "✓ nothing to back up for $name"; return 0; }
+  if [ -z "$(git rev-list -n 1 "$up..HEAD")" ]; then
+    echo "✓ nothing to back up for $name"
+    # forward all the same: what is shown of the preferences must be only what this session changed
+    _h="$(git rev-parse HEAD)"; [ "$_h" = "$up" ] || { come_forward && say_changed "$_h" HEAD; } || true
+    return 0
+  fi
   send
   [ "$sent" = 0 ] || echo "✓ personal layer backed up"
 }

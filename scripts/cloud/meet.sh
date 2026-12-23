@@ -13,11 +13,17 @@ complete_history() {
   [ "$(git rev-parse --is-shallow-repository)" != true ]
 }
 
-# own_plain <from> <tip>: 0 when every commit tip adds to <from> is only this project's plain documents (confined); else
-# prints what is not. Commit by commit: a key added and then deleted would still go up, readable in the history.
+# own_plain <from> <tip>: 0 when all tip adds to <from> is only this project's plain documents (confined); else prints
+# what is not. Commit by commit: a key added and then deleted would still go up, readable in the history. Then the
+# whole of it, since a join finished by hand can hold what no single commit shows; only there do the preferences
+# count, since prefs_apart takes them out with a later commit. With a crossed history, against any one of the points
+# where they parted: from an older one, what other projects sent through main shows as this side's.
 own_plain() {
   git rev-list --no-merges "$1..$2" > "$tmpd/adds" || return 1
-  while read -r _c; do confined "$_c^" "$_c" "$name" || return 1; done < "$tmpd/adds"
+  while read -r _c; do confined "$_c^" "$_c" "$name" ":(exclude)$prefs_file" || return 1; done < "$tmpd/adds"
+  _whole=""
+  for _mb in $(git merge-base --all "$1" "$2"); do ! _whole="$(confined "$_mb" "$2" "$name")" || return 0; done
+  printf '%s\n' "${_whole:-  git could not compare them}"; return 1
 }
 # plain_here <pathspec…>: 0 when what this run would commit is only plain documents, read in an index of its own: what
 # is refused is never committed
@@ -66,6 +72,7 @@ in_place() {
 join() {
   _w="$(in_place "$1")"
   [ -z "$_w" ] || { why="$2 brings files that are already here and git does not follow ($_w): move or rename them here first"; return 1; }
+  if [ "$closing" = 1 ] && prefs_clash "$1"; then why="the same lines of $prefs_file changed here and in $2, and nobody is here to choose"; return 1; fi
   prefs_aside "$1"
   if layer_git merge -q --no-commit --no-ff -m "$merge_mark $2" "$1" >/dev/null 2>&1; then
     if _bad="$(confined "$up" "$(git write-tree)" "$name")"; then prefs_back; return 0; fi
@@ -81,7 +88,7 @@ join() {
 undo_join() { prefs_aside; _undo=0; git merge --abort 2>/dev/null || _undo=1; prefs_back; return $_undo; }
 merge_title() { sed -n 1p "$(git rev-parse --git-path MERGE_MSG)" 2>/dev/null; }
 # keep_join: the commit of a join, and what it changed here
-keep_join() { _h="$(git rev-parse HEAD)"; layer_git commit -q -m "$(merge_title)"; say_changed "$_h" HEAD; }
+keep_join() { _h="$(git rev-parse HEAD)"; layer_git commit -q -m "$(merge_title)"; prefs_done; say_changed "$_h" HEAD; }
 
 # set_aside: this session's commits on a claude/ branch of the layer, so they outlive the session's machine: its own
 # branch, or one named after the commit when it has none or GitHub's went another way (a machine made again). Sets

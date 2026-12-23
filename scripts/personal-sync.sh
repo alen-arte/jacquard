@@ -33,7 +33,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
 # own when it changed, saying how many lines, never which. Left out, saying why: missing, blank or a link (an accident
 # here would reach every session); removed or half merged in git. Whatever happens to it, the project's backup goes on. Sets prefs (1: committed).
 prefs_commit() {
-  prefs=0; _f=preferences.md; _no="⚠ $_f, which every project loads, was not backed up:"
+  prefs=0; _f="$prefs_file"; _no="⚠ $_f, which every project loads, was not backed up:"
   _fix="In the personal layer, from your terminal:"
   _s="$(git status --porcelain -- "$_f")" || { echo "$_no git could not read its state. $_fix git status"; return 0; }
   [ -n "$_s" ] || return 0
@@ -45,11 +45,12 @@ prefs_commit() {
     echo "$_no it is missing or empty. $_fix $_way"; return 0
   fi
   case "$_s" in D*|U*|?U*|AA*) echo "$_no git has it removed or half merged. $_fix git status, then settle it there"; return 0 ;; esac
-  if git add -- "$_f" 2>/dev/null && git commit -q -m "preferences: updated" -- "$_f" >/dev/null 2>&1; then
+  if marked < "$_f"; then echo "$_no $(prefs_bad < "$_f"), then back up again"; return 0; fi
+  if git add -- "$_f" 2>/dev/null && git commit -q -m "$prefs_msg" -- "$_f" >/dev/null 2>&1; then
     prefs=1; _n="$(git show --numstat --format= HEAD -- "$_f" | awk '{ print "+" $1 " -" $2 }')"
     echo "Also backing up $_f, which every project loads, in its own commit ($_n lines)"
   elif [ -n "$(git status --porcelain -- "$_f")" ]; then   # else another project's backup took it meanwhile
-    echo "$_no git could not commit it; the next backup tries again. If it repeats, this shows why. $_fix git commit -m 'preferences: updated' -- $_f"
+    echo "$_no git could not commit it; the next backup tries again. If it repeats, this shows why. $_fix git commit -m '$prefs_msg' -- $_f"
   fi
 }
 
@@ -84,7 +85,7 @@ if [ "$cloud" = 1 ]; then
   command -v iconv >/dev/null || die "iconv is missing: nothing done"
   tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
   for _part in layer-git ignored inbound layer-move prefs meet wait save start; do . "$parts/$_part.sh"; done
-  prefs_back; settle "$@"
+  prefs_back; prefs_whole; settle "$@"
 fi
 # the layer: a repo of its own, nothing half done; on the computer, on main
 if [ "$cloud" = 1 ]; then layer_ready any; else layer_ready; fi

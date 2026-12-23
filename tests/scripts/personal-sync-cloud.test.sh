@@ -50,7 +50,7 @@ psync --strat; [ $? = 2 ] || fail "C4b an unknown option is not a usage error"
 out_has 'cloud.sh' || fail "C4b names the computer's command: $(cat "$tmp/out")"
 
 # C5 a commit in the session's layer branch outside this project's folder: nothing goes to main
-cloud_session claude/c5; cloud_link; cloud_commit "$cl" preferences.md 'by hand'; m="$(rmain)"
+cloud_session claude/c5; cloud_link; cloud_commit "$cl" privacy-terms.txt 'by hand'; m="$(rmain)"
 echo w >> "$cl/projects/demo/project.md"
 psync && fail "C5 the backup sends a change outside the project's folder to main"
 [ "$(rmain)" = "$m" ] || fail "C5 the layer's main did not move"

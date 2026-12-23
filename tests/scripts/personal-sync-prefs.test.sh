@@ -66,6 +66,8 @@ echo stashed >> "$layer/preferences.md"; (cd "$layer" && git stash -q)
 echo other-line >> "$layer/preferences.md"; psync || fail "F4 setup: $(cat "$tmp/out")"
 (cd "$layer" && git stash pop -q >/dev/null 2>&1); grep -q '<<<<' "$layer/preferences.md" || fail "F4 setup: no conflict"
 kept_out F4-merged '<<<<'
+(cd "$layer" && git reset -q); kept_out F4-marks '<<<<'   # git no longer says so, and the marks are still in the text
+out_has 'two versions' || fail "F4 says the text holds two versions: $(cat "$tmp/out")"
 (cd "$layer" && git reset -q && git checkout -q -- preferences.md && git stash drop -q)
 
 # F5 their commit fails: said, and the project goes up; the next backup takes them

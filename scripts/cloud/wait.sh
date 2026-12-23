@@ -12,17 +12,18 @@ side() { case "$(merge_title)" in *"$the_main") echo MERGE_HEAD ;; *) echo HEAD 
 
 # show_join: what the join, as the files are now, changes in this project's documents on the layer's main
 show_join() { echo "What it changes on the layer's main:"; show_diff "$(side)" -- "projects/$name"; }
-# show_diff <what git diff compares>: the lines that change, file by file, for the user; of a new file, its first lines
+# show_diff <what git diff compares>: the lines that change, file by file, for the user; of a new file, its first
+# lines; with whole=1 (the preferences), every line
 show_diff() {
-  git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -M -U0 "$@" | plain | awk '
-    function more() { if (n > m) print "    … and " n - m " more lines: read the file" }
+  git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -M -U0 "$@" | plain | awk -v whole="${whole:-0}" '
+    function more() { if (n > m && !whole) print "    … and " n - m " more lines: read the file" }
     /^diff --git / { more(); head = 1; n = 0; m = 60; next }
     head && /^new file / { m = 10; next }
     head && /^--- / { from = substr($0, 5); next }
     head && /^\+\+\+ / { to = substr($0, 5); print "  " (to == "/dev/null" ? substr(from, 3) " (deleted)" : substr(to, 3) (from == "/dev/null" ? " (new)" : "")); next }
     /^@@ / { head = 0 }
     head { next }
-    { n++; if (n <= m) print "    " $0 }
+    { n++; if (whole || n <= m) print "    " $0 }
     END { more() }'
 }
 # hold <why>: a clean join that waits: this session's commits go up on a branch when main was what came in, then it is
