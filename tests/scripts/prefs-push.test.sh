@@ -195,7 +195,8 @@ git --git-dir="$lr" show "main:$d/p8j.md" >/dev/null 2>&1 && out_has '+rule 6 ha
 ppush "$(id)" || fail "P8j then they do not go up: $(cat "$tmp/out")"
 session p8k; echo mine > "$cl/$d/note.md"; sed_i 's/^rule 6.*/rule 6 joined/' "$cl/preferences.md"; other_session "$d/note.md" 'theirs again'
 psync; [ $? = 3 ] || fail "P8k setup: no join waits: $(cat "$tmp/out")"
-echo both > "$cl/$d/note.md"; (cd "$cl" && git add -A && git commit -q -m join); psync || fail "P8k the backup stops: $(cat "$tmp/out")"
+echo both > "$cl/$d/note.md"; (cd "$cl" && git add -A && git commit -q -m join); psync; [ $? = 3 ] || fail "P8k it goes on without the yes: $(cat "$tmp/out")"
+psync --settled || fail "P8k the yes does not go on: $(cat "$tmp/out")"
 mprefs | grep -q 'rule 6 joined' && fail "P8k a join finished by hand took the preferences up"
 out_has '+rule 6 joined' || fail "P8k they are not shown: $(cat "$tmp/out")"
 git --git-dir="$lr" branch -q -D claude/p8k

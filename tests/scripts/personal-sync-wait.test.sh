@@ -49,4 +49,41 @@ sed_i 's/ TRIMMED LATER//' "$cl/$d/note.md"; psync --settled || fail "W2 the yes
 mshow "$d/note.md" | grep -q 'TRIMMED LATER' && fail "W2 the trimmed text is back"
 mshow "$d/w2.md" >/dev/null 2>&1 || fail "W2 the rest went up"
 
+# W3 the same join, cut before it was shown, and a file of it edited since: git cannot take it back. It is shown and
+# waits; an Away block's closing touches nothing and says so. A conflict cut half way waits in a closing too
+trimmed() { # <session>: its line reached main as a copy and was trimmed there
+  session "$1"; sed_i "s/line 4/line 4 TRIMMED $1/" "$cl/$d/note.md"
+  cp "$tmp/refuse" "$lr/hooks/pre-receive"; psync || fail "$1 setup: $(cat "$tmp/out")"; rm -f "$lr/hooks/pre-receive"
+  rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+  (cd "$tmp/os" && git commit -q --allow-empty -m computer && git cherry-pick "origin/claude/$1" >/dev/null && sed "s/ TRIMMED $1//" "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && echo new > "$d/$1-new.md" && git add -A && git commit -q -m trim && git push -q origin main) || fail "$1 setup"
+  m="$(rmain)"
+}
+trimmed w3; cut_at git-receive-pack; psync >/dev/null 2>&1; rm -f "$tmp/on-git"; half || fail "W3 setup: it was not cut half way"
+echo 'edited since' >> "$cl/$d/w3-new.md"; cp "$cl/$d/w3-new.md" "$tmp/n"
+in_cloud "$cs" timeout 20 sh "$sync" --closing > "$tmp/out" 2>&1; st=$?
+[ $st = 3 ] && half && cmp -s "$tmp/n" "$cl/$d/w3-new.md" && out_has 'nothing was touched' && ! out_has 'as they were' || fail "W3 the closing ($st) touches it, or says otherwise: $(cat "$tmp/out")"
+in_cloud "$cs" timeout 20 sh "$sync" > "$tmp/out" 2>&1; st=$?
+[ $st = 3 ] && [ "$(rmain)" = "$m" ] && out_has '+.*TRIMMED w3' && out_has '+edited since' || fail "W3 ($st) is not shown: $(cat "$tmp/out")"
+sed_i 's/ TRIMMED w3//' "$cl/$d/note.md"; psync --settled || fail "W3 the yes does not go on: $(cat "$tmp/out")"
+mshow "$d/w3-new.md" | grep -q 'edited since' && ! mshow "$d/note.md" | grep -q TRIMMED || fail "W3 main has what was settled"
+session w3b; rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+(cd "$tmp/os" && sed 's/line 1/line 1 theirs/' "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && git commit -q -am t && git push -q origin main); m="$(rmain)"
+sed_i 's/line 1/line 1 mine/' "$cl/$d/note.md"; cp "$cl/$d/note.md" "$tmp/n"
+cut_at git-receive-pack; psync >/dev/null 2>&1; rm -f "$tmp/on-git"; half || fail "W3b setup: it was not cut half way"
+in_cloud "$cs" timeout 20 sh "$sync" --closing > "$tmp/out" 2>&1 || fail "W3b the closing fails: $(cat "$tmp/out")"
+! half && cmp -s "$tmp/n" "$cl/$d/note.md" && [ "$(rmain)" = "$m" ] && [ -n "$(git --git-dir="$lr" for-each-ref refs/heads/claude/w3b)" ] || fail "W3b the closing leaves it half done, or the work only here: $(cat "$tmp/out")"
+
+# W4 what waits names every change, those with no lines to show too: an image, an empty file, a new name for the same
+# text, and a file written while it waited
+session w4; sed_i 's/line 5/line 5 TRIMMED/' "$cl/$d/note.md"; cp "$tmp/refuse" "$lr/hooks/pre-receive"; psync; rm -f "$lr/hooks/pre-receive"
+rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+(cd "$tmp/os" && git commit -q --allow-empty -m computer && git cherry-pick origin/claude/w4 >/dev/null && sed 's/ TRIMMED//' "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && git commit -q -am trim && git push -q origin main) || fail "W4 setup"
+printf 'PNG\000\001w4' > "$cl/$d/pic.png"; printf 'PNG\000\001new' > "$cl/$d/new.png"; : > "$cl/$d/w4-empty.md"; mv "$cl/$d/w2.md" "$cl/$d/w4 moved.md"
+psync; [ $? = 3 ] || fail "W4 does not wait: $(cat "$tmp/out")"
+echo x > "$cl/$d/w4-later.md"; psync
+for what in 'docs/pic.png (changed, not text)' 'docs/new.png (new, not text)' 'docs/w4-empty.md (new, empty)' 'docs/w4 moved.md (was projects/demo/docs/w2.md, the same text)' 'docs/w4-later.md (new, written while it waited)'; do
+  out_has "$what" || fail "W4 does not name $what: $(cat "$tmp/out")"
+done
+[ "$(grep -c 'docs/note.md$' "$tmp/out")" = 1 ] || fail "W4 a file with lines is named once: $(cat "$tmp/out")"
+
 finish personal-sync-wait

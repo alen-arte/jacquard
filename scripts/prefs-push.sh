@@ -26,7 +26,7 @@ cd "$layer"
 command -v iconv >/dev/null || die "iconv is missing: nothing pushed"
 tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
 closing=0; settled=0; kept=""
-for _part in layer-git ignored inbound layer-move prefs meet wait save; do . "$parts/$_part.sh"; done
+for _part in layer-git ignored inbound layer-move show prefs meet wait save; do . "$parts/$_part.sh"; done
 prefs_back
 ! waiting || die "a join of the layer is waiting for the user: finish it first (personal-sync.sh shows it), then run personal-sync.sh to see the preferences again. Nothing pushed"
 layer_ready any

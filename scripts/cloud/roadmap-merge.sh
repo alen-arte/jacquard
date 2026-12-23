@@ -8,12 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 t="$(mktemp -d)" || exit 129
 trap 'rm -rf "$t"' EXIT
 # without_index <file>: the file with nothing between its index marks; as it is when it has not exactly one pair
-without_index() {
-  if awk -v s="$start" -v e="$end" '$0 == s { o = o "s" } $0 == e { o = o "e" } END { exit (o != "se") }' "$1"
-  then awk -v s="$start" -v e="$end" '$0 == s { print; skip = 1; next } $0 == e { skip = 0 } !skip' "$1"
-  else cat "$1"; fi
-}
-start='<!-- status-index:start -->'; end='<!-- status-index:end -->'
+without_index() { sh "$here/../roadmap-index.sh" --without "$1" 2>/dev/null || cat "$1"; }
 without_index "$1" > "$t/base" && without_index "$2" > "$t/ours" && without_index "$3" > "$t/theirs" || exit 129
 st=0; git merge-file -q -L "one side" -L before -L "the other side" "$t/ours" "$t/base" "$t/theirs" || st=$?
 [ "$st" -lt 128 ] || exit "$st"

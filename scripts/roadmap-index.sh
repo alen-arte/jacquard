@@ -1,16 +1,18 @@
 #!/bin/sh
 # Jacquard: derives the "Status index" block of a roadmap from the marks of its items.
-# Usage: roadmap-index.sh --write|--check <roadmap.md>
+# Usage: roadmap-index.sh --write|--check|--without <roadmap.md>   (--without prints the file with the block empty)
 # Items:   "- <mark> **R12 · …"   Proposals: "| <mark> … | **P3 · …"
 # The "- 📦 Last moved to Done…" line is informational and never counted.
 # The block sits between <!-- status-index:start --> and <!-- status-index:end -->.
 mode="$1"; file="$2"
-case "$mode" in --write|--check) ;; *) echo "usage: $0 --write|--check <roadmap.md>" >&2; exit 2 ;; esac
+case "$mode" in --write|--check|--without) ;; *) echo "usage: $0 --write|--check|--without <roadmap.md>" >&2; exit 2 ;; esac
 [ -f "$file" ] || { echo "✗ $file not found" >&2; exit 2; }
 # Markers count only as whole lines, exactly one start and then one end: anything else is refused untouched
 start='<!-- status-index:start -->'; end='<!-- status-index:end -->'
 [ "$(awk -v s="$start" -v e="$end" '$0 == s { o = o "s" } $0 == e { o = o "e" } END { print o }' "$file")" = se ] ||
   { echo "✗ $file needs one '$start' line followed by one '$end' line" >&2; exit 2; }
+
+if [ "$mode" = --without ]; then awk -v s="$start" -v e="$end" '$0 == s { print; skip = 1; next } $0 == e { skip = 0 } !skip' "$file"; exit 0; fi
 
 line="$(awk -v s="$start" -v e="$end" '
 function add(m, id) { ids[m] = (ids[m] == "" ? id : ids[m] ", " id) }

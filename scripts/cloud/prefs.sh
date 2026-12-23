@@ -1,7 +1,7 @@
 # Jacquard cloud sync, sourced by personal-sync.sh and by prefs-push.sh: the preferences every project loads (the
 # layer's preferences.md) in a cloud session. A change made there goes up only through prefs-push.sh, on the user's
 # yes; until then it lives in the file here, and a join of the layer goes around it. Runs at the layer's top. Needs
-# common-core.sh, rule.sh (prefs_file, prefs_bad), wait.sh (show_diff) and the caller's up_ref, up, tmpd, closing.
+# common-core.sh, rule.sh (prefs_file, prefs_bad), show.sh (show_diff) and the caller's up_ref, up, tmpd, closing.
 
 # prefs_problem: why the file, as it is here, cannot go up, or nothing. An accident here would reach every session.
 prefs_problem() {

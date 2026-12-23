@@ -79,8 +79,12 @@ layer_status() (
     behind) echo "· the layer: $n commit(s) from the cloud on its main: cloud.sh bring" ;;
     apart) echo "· the layer: $n commit(s) from the cloud on its main, and this computer has its own: cloud.sh bring puts these on top (or merges both, with a crossed history)" ;;
   esac
-  # with a crossed history, what bring would check: the result
-  if [ "$n" != 0 ] && crossed main "$up"; then layer_detail main "$(landing "$up")"
+  # with a crossed history, what bring would check: the result; a git that cannot work it out (landing) would show this
+  # computer's own work as deleted, so what came since the two parted is told instead
+  if [ "$n" != 0 ] && crossed main "$up"; then
+    _land="$(landing "$up")"
+    if [ ! -e "$tmpd/landing-guessed" ]; then layer_detail main "$_land"
+    else echo "  (this git is older than 2.38: part of what follows may be here already)"; layer_detail "$(git merge-base main "$up")" "$up"; fi
   elif [ "$n" != 0 ]; then layer_detail "$(git merge-base main "$up")" "$up"; fi
   git for-each-ref --format='%(refname)' "refs/remotes/$lrem/claude/" | while read -r ref; do
     b="${ref#refs/remotes/"$lrem"/}"

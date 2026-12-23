@@ -87,4 +87,18 @@ lgit fetch -q origin; [ "$(lgit merge-base main origin/main)" = "$(lgit rev-pars
 run status; out_has 'stops on' && fail "X7 status says bring would stop: $(cat "$tmp/out")"
 run bring || fail "X7 the bring stops: $(cat "$tmp/out")"
 
+# X8 status with a git that cannot work a merge out (older than 2.38): it tells what came, never this computer's own
+# work as deleted, and says part may be here already
+mkdir -p "$tmp/oldgit"
+printf '#!/bin/sh\nfor a; do [ "$a" = merge-tree ] && exit 129; done\nexec %s "$@"\n' "$(command -v git)" > "$tmp/oldgit/git"; chmod +x "$tmp/oldgit/git"
+other_session "$d/x8-s.md" s claude/x8-s; other_session "$d/x8-b.md" b; run bring || fail "X8 setup: $(cat "$tmp/out")"
+echo here > "$p/docs/x8-here.md"; commit_layer "x8 here"; lgit fetch -q origin "+refs/heads/claude/x8-s:refs/remotes/origin/claude/x8-s"; lgit merge -q --no-edit origin/claude/x8-s
+rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+(cd "$tmp/os" && echo t > "$d/x8-theirs.md" && git add -A && git commit -q -m theirs && git merge -q --no-edit origin/claude/x8-s && git push -q origin main) || fail "X8 setup"
+(cd "$layer" && git fetch -q origin); [ "$(lgit merge-base --all main origin/main | grep -c .)" -gt 1 ] || fail "X8 setup: the history is not crossed"
+PATH="$tmp/oldgit:$PATH" run status
+out_has 'deleted' && fail "X8 this computer's work shows as deleted in the cloud: $(cat "$tmp/out")"
+out_has 'older than 2.38' || fail "X8 does not say what it could not work out: $(cat "$tmp/out")"
+run status; out_has 'older than 2.38' && fail "X8 says so with a git that can: $(cat "$tmp/out")"
+
 finish cloud-bring-crossed

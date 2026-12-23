@@ -84,7 +84,7 @@ EOF
 if [ "$cloud" = 1 ]; then
   command -v iconv >/dev/null || die "iconv is missing: nothing done"
   tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
-  for _part in layer-git ignored inbound layer-move prefs meet wait save start; do . "$parts/$_part.sh"; done
+  for _part in layer-git ignored inbound layer-move show had prefs meet wait save start; do . "$parts/$_part.sh"; done
   prefs_back; prefs_whole; settle "$@"
 fi
 # the layer: a repo of its own, nothing half done; on the computer, on main

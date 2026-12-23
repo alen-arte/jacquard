@@ -37,16 +37,21 @@ layer_project() {
   [ "$proj" = "$layer/projects/$name" ] || die "$local_dir does not point into $layer/projects/: nothing done"
   project_ok "$name" || die "unusual project folder name ($(printf '%s\n' "$name" | plain)): lowercase letters, digits, '.', '_' and '-' only"
 }
-# layer_ready [any]: run at the personal layer's top. Its own repo, nothing half done, on main (on any branch with
-# "any"). Sets lbranch and lrem (that branch's remote, origin by default).
-layer_ready() {
+# layer_head [any]: run at the personal layer's top. Its own repo, on main (on any branch with "any"). Sets lbranch and
+# lrem (that branch's remote, origin by default).
+layer_head() {
   [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || die "$(pwd -P) is not the top of a git repo: nothing done"
   lbranch="$(git symbolic-ref -q --short HEAD || true)"
   branch_ok "$lbranch" || die "the personal layer has no branch checked out: nothing done"
   [ "${1:-}" = any ] || [ "$lbranch" = main ] || die "the personal layer is not on main: nothing done"
-  _h="$(half_done)" && die "the personal layer has an operation half done ($_h): finish it first; nothing done"
   lrem="$(git config --get "branch.$lbranch.remote" || echo origin)"
   remote_ok "$lrem" || die "the layer's $lbranch follows an unusual remote: nothing done"
+}
+# layer_ready [any]: layer_head, and nothing half done there
+layer_ready() {
+  layer_head "$@"
+  _h="$(half_done)" && die "the personal layer has an operation half done ($_h): finish it first; nothing done"
+  return 0
 }
 # main_branch <local folder>: the project's main branch as its project.md › Git names it; main when it names none
 main_branch() {

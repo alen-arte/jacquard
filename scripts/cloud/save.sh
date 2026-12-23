@@ -1,6 +1,6 @@
 # Jacquard cloud sync, sourced by personal-sync.sh in a cloud session: this session's documents to the layer's main on
 # GitHub, the meeting point of every session and computer, joining first what others left there. Needs meet.sh,
-# wait.sh and what they need.
+# had.sh, wait.sh and what they need.
 
 # main_now: the layer's main as it is on GitHub, in up. Returns 1 when it cannot be reached.
 main_now() { git fetch -q "$remote" "+refs/heads/main:$up_ref" 2>/dev/null && up="$(git rev-parse "$up_ref")"; }
@@ -25,18 +25,19 @@ send() {
   while :; do
     _pos="$(layer_position HEAD "$up")"
     case "$_pos" in same|behind) sent=1; return 0 ;; esac
-    _full=1
-    if [ "$_pos" != ahead ]; then
-      complete_history || _full=0
-      up="$(git rev-parse "$up_ref")"; _pos="$(layer_position HEAD "$up")"
-      case "$_pos" in same|behind) sent=1; return 0 ;; esac
-      [ "$_pos" != unrelated ] || die "the layer here shares no history with its remote's main: nothing pushed$kept"
-    fi
+    _full=1; complete_history || _full=0
+    _pos="$(layer_position HEAD "$up")"
+    case "$_pos" in same|behind) sent=1; return 0 ;; esac
+    [ "$_pos$_full" != unrelated1 ] || die "the layer here shares no history with its remote's main: nothing pushed$kept"
     prefs_apart
     own_plain "$up" HEAD ||
       die "a commit in the layer here holds more than $name's plain documents (above), and deleting it now would leave it in the history: from the cloud nothing of this session's layer branch goes up. Tell the user: a new session, with these documents' text carried over by hand. Nothing pushed$kept"
+    _two="$(merge_marks "$up" HEAD | plain | capped 30)"
+    [ -z "$_two" ] || die "a join was finished by hand and these files still hold two versions, between <<<<<<< and >>>>>>>:
+$_two
+Write in each what should stay (marks that are only an example: indent them), show the user, then run this again. Nothing pushed$kept"
+    [ "$_full" = 1 ] || { aside "the layer's whole history could not be read, to check and join this session's work"; return 0; }
     if [ "$_pos" = apart ]; then
-      [ "$_full" = 1 ] || { aside "the layer's main moved, and its whole history could not be read to join it"; return 0; }
       _had="$(copied "$(git merge-base "$up" HEAD)" "$up" HEAD)"
       _st=0; join "$up" "$the_main" || _st=$?
       case "$_st" in

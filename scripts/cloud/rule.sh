@@ -4,8 +4,8 @@
 tab="$(printf '\t')"
 
 prefs_file=preferences.md; prefs_msg="preferences: updated"   # the preferences every project loads, at the layer's top
-# marked: 0 when the text on stdin still holds two versions as git leaves them: its three marks, in order
-marked() { awk '/^<<<<<<< / { s = 1 } s == 1 && /^=======\r?$/ { s = 2 } s == 2 && /^>>>>>>> / { f = 1 } END { exit !f }'; }
+# marked: 0 when the text on stdin still holds two versions: one of the marks git leaves around them, at a line's start
+marked() { grep -qE '^(<<<<<<<|>>>>>>>) '; }
 # prefs_bad: the preferences' text on stdin: why it cannot be what every session loads, or nothing
 prefs_bad() {
   _pt="$(cat)"
@@ -69,10 +69,14 @@ confine_problem() {
 # else prints each problem, plain and capped, and returns 1 (also when git cannot compare them).
 confined() {
   _raw="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" -- ${4:+"$4"} 2>/dev/null)" || { echo "  git could not compare them"; return 1; }
-  _bad="$(printf '%s\n' "$_raw" | sed '/^$/d' | while IFS= read -r _l; do
+  printf '%s\n' "$_raw" | confined_raw "${3:-}"
+}
+# confined_raw [<project>]: confined, on changes as git diff --raw lists them, on stdin
+confined_raw() {
+  _bad="$(sed '/^$/d' | while IFS= read -r _l; do
     _m="${_l%%"$tab"*}"; _f="${_l#*"$tab"}"
     _o="$(printf '%s' "$_m" | cut -d' ' -f4)"; _m="$(printf '%s' "$_m" | cut -d' ' -f2)"
-    _why="$(confine_problem "$_m" "$_f" "${3:-}" "$_o")"
+    _why="$(confine_problem "$_m" "$_f" "${1:-}" "$_o")"
     [ -z "$_why" ] || printf '%s: %s\n' "$_why" "$_f"
   done)"
   [ -n "$_bad" ] || return 0
