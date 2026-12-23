@@ -51,7 +51,7 @@ out_has 'two versions' || fail "P3 the backup says why they cannot go: $(cat "$t
 # P4 never on the computer, never during Away
 echo x >> "$layer/preferences.md"
 (cd "$w" && sh "$prefs_push" "$(cd "$layer" && git hash-object preferences.md)" > "$tmp/out" 2>&1) && fail "P4 runs on the computer"
-out_has 'personal-sync.sh' || fail "P4 names the computer's way: $(cat "$tmp/out")"
+out_has 'is for a cloud session; on the computer personal-sync.sh' || fail "P4 names the computer's way: $(cat "$tmp/out")"
 (cd "$layer" && git checkout -q -- preferences.md)
 session p4; echo p4 >> "$cl/preferences.md"; mkdir -p "$cl/projects/demo/away"; printf 'on\n9999999999\n' > "$cl/projects/demo/away/.away-active"
 ppush "$(id)" && fail "P4 runs during Away"
@@ -101,7 +101,7 @@ rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
 (cd "$tmp/os" && echo theirs > "$d/note.md" && sed 's/rule 6/rule 6 theirs/' preferences.md > "$tmp/n" && cat "$tmp/n" > preferences.md && git commit -q -am both && git push -q origin main)
 psync --closing || fail "P9 the closing fails: $(cat "$tmp/out")"
 cmp -s "$tmp/prefs" "$cl/preferences.md" && ! half || fail "P9 the closing does not leave the preferences as they were: $(diff "$tmp/prefs" "$cl/preferences.md")"
-out_has 'only on this machine' || fail "P9 the closing does not say the preferences are not safe: $(cat "$tmp/out")"
+out_has 'only on this machine, so write these lines in the summary' || fail "P9 the closing does not say the preferences are not safe: $(cat "$tmp/out")"
 psync; [ $? = 3 ] || fail "P9 does not wait: $(cat "$tmp/out")"
 grep -qx 'rule 2 mine' "$cl/preferences.md" && grep -qx 'rule 6 theirs' "$cl/preferences.md" || fail "P9 both sides of the preferences are here"
 m="$(rmain)"; ppush "$(id)" && fail "P9 the preferences go up with a join waiting"
@@ -111,7 +111,13 @@ mprefs | grep -q 'rule 2 mine' && fail "P9 the settled join took the preferences
 out_has '+rule 2 mine' || fail "P9 the preferences still wait, shown: $(cat "$tmp/out")"
 ppush "$(id)" || fail "P9 then they do not go up: $(cat "$tmp/out")"
 
-# P10 cut while the change was set aside for a join: the next run puts it back
+# P9b a join that waits names what came in, and a change to the preferences made here is not part of it
+session p9b; echo 'my rule' >> "$cl/preferences.md"; echo mine > "$cl/$d/note.md"; other_session "$d/note.md" theirs
+psync; [ $? = 3 ] || fail "P9b does not wait: $(cat "$tmp/out")"
+out_has 'read each again' && ! out_has 'preferences.md' || fail "P9b takes the change made here for what came in: $(cat "$tmp/out")"
+git --git-dir="$lr" branch -q -D claude/p9b
+
+# P10 cut while the change was set aside for a join: the next run puts it back, even one that brings nothing
 session p10; sed_i 's/rule 4/rule 4 mine/' "$cl/preferences.md"; other_session preferences.md "$(mprefs | sed 's/rule 8/rule 8 p10/')"
 cat > "$tmp/bin/git" <<EOF
 #!/bin/sh
@@ -120,6 +126,8 @@ exec $(command -v git) "\$@"
 EOF
 chmod +x "$tmp/bin/git"; psync --start >/dev/null 2>&1; rm -f "$tmp/bin/git"
 grep -q 'rule 4 mine' "$cl/preferences.md" && fail "P10 setup: it was not cut half way"
+psync || fail "P10 the next backup fails: $(cat "$tmp/out")"
+grep -qx 'rule 4 mine' "$cl/preferences.md" || fail "P10 the next backup leaves the change set aside: $(cat "$tmp/out")"
 psync --start || fail "P10 the next run fails: $(cat "$tmp/out")"
 grep -qx 'rule 4 mine' "$cl/preferences.md" && grep -q 'rule 8 p10' "$cl/preferences.md" || fail "P10 the change is lost: $(cat "$cl/preferences.md")"
 
