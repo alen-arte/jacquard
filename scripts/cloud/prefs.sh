@@ -36,7 +36,7 @@ prefs_say() {
   _only="Until then the change is only on this machine."
   [ "$closing" = 0 ] || _only="Nobody is here to say yes: the change is only on this machine, so write these lines in the summary."
   _why="$(prefs_problem)"
-  if [ -n "$_why" ]; then echo "⚠ $prefs_file, which every project loads, changed here and cannot go up: $_why. $_only"; return 0; fi
+  if [ -n "$_why" ]; then echo "⚠ $prefs_file, which every project loads, changed here and cannot go up: $_why. $_only"; [ "$closing" = 0 ] || prefs_show HEAD; return 0; fi
   echo "⚠ $prefs_file, which every project loads, changed here and did not go up. What would change:"
   prefs_show HEAD
   if [ "$_main" != none ] && [ "$_main" != "$(prefs_at HEAD)" ]; then

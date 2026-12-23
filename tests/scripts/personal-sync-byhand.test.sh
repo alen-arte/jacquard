@@ -71,7 +71,11 @@ git --git-dir="$lr" branch -q -D claude/h4
 # the same with a join by hand that undid the other project's work: main stays, and nobody is told a session will join it
 cross h4x '-s ours'; echo x > "$cl/$d/h4x2.md"; m="$(rmain)"; psync
 [ "$(rmain)" = "$m" ] && ! half && out_has 'other/h4x.md' && ! out_has 'Nothing for the user to do' || fail "H4 work undone by hand goes up, or is said to wait for the next session: $(cat "$tmp/out")"
-git --git-dir="$lr" branch -q -D claude/h4x
+# a branch nobody can join says nothing about this session's own work, which main refuses for another reason
+export GIT_COMMITTER_DATE='2020-01-01T00:00:00Z'; other_session "$d/h4z.md" z claude/h4z; unset GIT_COMMITTER_DATE
+session h4y; refuse_main; psync --start || fail "H4 --start stops: $(cat "$tmp/out")"; rm -f "$lr/hooks/pre-receive"
+out_has 'claude/h4z joined' && out_has 'h4x.* Not joined\|Not joined' && out_has 'Nothing for the user to do' && ! out_has 'no session can join' || fail "H4 this session's work is said to be stuck: $(cat "$tmp/out")"
+git --git-dir="$lr" branch -q -D claude/h4x; git --git-dir="$lr" branch -q -D claude/h4z; git --git-dir="$lr" for-each-ref --format='%(refname:short)' 'refs/heads/claude/' | grep h4y | while read -r b; do git --git-dir="$lr" branch -q -D "$b"; done
 
 # H5 the history cut short hides a key added and deleted before the cut, with the session ahead of main: completed first
 rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"

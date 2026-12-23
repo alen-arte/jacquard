@@ -89,6 +89,13 @@ for how in left added; do
   for i in 1 2 3 4 5 6 7 8 9; do echo "line $i"; done > "$tmp/n"; other_session "$d/note.md" "$(cat "$tmp/n")"
 done
 
+# W6 the same with two files, one settled and added, the other still with its marks: a closing takes nothing back
+session w6; n="$(sed 's/line 7.*/line 7 theirs/' "$cl/$d/note.md")"; echo mine > "$cl/$d/w6.md"; sed_i 's/line 7.*/line 7 mine/' "$cl/$d/note.md"
+other_session "$d/w6.md" theirs; other_session "$d/note.md" "$n"
+cut_at git-receive-pack; psync >/dev/null 2>&1; rm -f "$tmp/on-git"; half || fail "W6 setup: it was not cut half way"
+echo settled > "$cl/$d/w6.md"; (cd "$cl" && git add -- "$d/w6.md")
+psync --closing; [ $? = 3 ] && half && grep -qx settled "$cl/$d/w6.md" && out_has 'nothing was touched' || fail "W6 the closing loses the settled file: $(cat "$tmp/out")"
+
 # W4 what waits names every change, those with no lines to show too: an image, an empty file, a new name for the same
 # text, and a file written while it waited
 session w4; sed_i 's/line 5/line 5 TRIMMED/' "$cl/$d/note.md"; cp "$tmp/refuse" "$lr/hooks/pre-receive"; psync; rm -f "$lr/hooks/pre-receive"

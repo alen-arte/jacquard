@@ -54,7 +54,7 @@ copied() {
   _merges="$(git rev-list -n 1 --merges "$2..$3")"
   git cherry "$2" "$3" > "$tmpd/cherry" || { echo some; return 0; }
   if [ "$_crossed" = 0 ] && [ -z "$_merges" ] && ! grep -q '^+' "$tmpd/cherry" && to_the_space "$2" "$3"; then echo all; return 0; fi
-  _had=0; _new=0
+  _had=0; _new=0; _back=0
   while read -r _sign _c; do
     [ "$_sign" != - ] || still_there "$_c" "$2" || { _had=1; break; }
   done < "$tmpd/cherry"
@@ -64,11 +64,14 @@ copied() {
     _f="$(unquoted "$_f")" || { _new=1; continue; }
     _blob="$(blob_at "$3" "$_f")"
     [ "$_blob" != "$(blob_at "$2" "$_f")" ] || continue
-    [ "$_crossed" = 1 ] || { [ "$_blob" != "$(blob_at "$1" "$_f")" ] && ! in_it "$1" "$3" "$2" "$_f"; } || continue
+    if [ "$_crossed" = 0 ]; then
+      [ "$_blob" != "$(blob_at "$1" "$_f")" ] || { _back=1; continue; }   # going back to it may be what somebody chose
+      ! in_it "$1" "$3" "$2" "$_f" || continue
+    fi
     if git log -m --format= --raw --no-renames --no-abbrev "$3..$2" -- ":(literal)$_f" | awk -v b="$_blob" '$4 == b { f = 1 } END { exit !f }'
     then _had=1; else _new=1; fi
   done < "$tmpd/adds"
   if [ "$_new$_crossed" != 00 ]; then if [ "$_had" = 1 ]; then echo some; else echo none; fi
-  elif chosen "$2" "$3"; then echo seen
+  elif [ "$_had$_back" != 00 ] && chosen "$2" "$3"; then echo seen
   else echo all; fi
 }

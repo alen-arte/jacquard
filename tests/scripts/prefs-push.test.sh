@@ -48,6 +48,7 @@ rm "$cl/preferences.md"; printf '<<<<<<< one side\na\n=======\nb\n>>>>>>> the ot
 [ "$(rmain)" = "$m" ] || fail "P3 something went up"
 psync || fail "P3 the documents' backup stops: $(cat "$tmp/out")"
 out_has 'two versions' || fail "P3 the backup says why they cannot go: $(cat "$tmp/out")"
+psync --closing; out_has '+>>>>>>> the other' || fail "P3 a closing asks for lines it does not show: $(cat "$tmp/out")"
 
 # P4 never on the computer, never during Away
 echo x >> "$layer/preferences.md"

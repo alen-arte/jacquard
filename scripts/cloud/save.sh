@@ -21,7 +21,7 @@ come_forward() {
 # nowhere; what main cannot take goes to a claude/ branch (aside). Sets sent (1: main holds everything here). Exits 3
 # when the join waits for the user.
 send() {
-  sent=0; _try=1
+  sent=0; _try=1; stuck=0
   while :; do
     _pos="$(layer_position HEAD "$up")"
     case "$_pos" in same|behind) sent=1; return 0 ;; esac

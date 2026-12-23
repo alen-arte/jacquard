@@ -27,11 +27,12 @@ own_text() {
   _id="$(git hash-object -- "$1")"
   [ "$_id" != "$(git rev-parse -q --verify ":2:$1")" ] && [ "$_id" != "$(git rev-parse -q --verify ":3:$1")" ]
 }
-# settled_here: 0 when a conflict whose run was cut before it was shown has files settled since, added to git or not:
-# taking the join back would lose that text
+# settled_here: 0 when a conflict whose run was cut before it was shown has files settled since, added to git (it then
+# knows fewer conflicts than its message lists) or not: taking the join back would lose that text
 settled_here() {
   git -c core.quotePath=false ls-files -u | cut -f2 | sort -u > "$tmpd/unmerged"
-  [ -s "$tmpd/unmerged" ] || { sed 1d "$(git rev-parse --git-path MERGE_MSG)" | grep -q '^[^A-Za-z]*Conflicts:$'; return; }
+  _n="$(sed '1d; /^[^A-Za-z]*Conflicts:$/,$!d' "$(git rev-parse --git-path MERGE_MSG)" | grep -c "$tab" || true)"
+  [ "$_n" -le "$(grep -c . "$tmpd/unmerged" || true)" ] || return 0
   while IFS= read -r _f; do _f="$(unquoted "$_f")" || continue; ! own_text "$_f" || return 0; done < "$tmpd/unmerged"
   return 1
 }

@@ -46,7 +46,7 @@ choose theirs
 refuse_main; psync --settled; rm -f "$lr/hooks/pre-receive"
 (cd "$cl" && git merge --abort 2>/dev/null; git push -q origin HEAD:refs/heads/claude/l2) || fail "L2 setup: the branch"
 [ "$(git --git-dir="$lr" merge-base --all main claude/l2 | grep -c .)" -gt 1 ] || fail "L2 setup: the history is not crossed"
-session l2b; psync --start; out_has 'claude/l2' || fail "L2 the branch is passed over in silence: $(cat "$tmp/out")"
+session l2b; psync --start; out_has 'claude/l2[^b]' || fail "L2 the branch is passed over in silence: $(cat "$tmp/out")"
 git --git-dir="$lr" branch -q -D claude/l2
 
 # L3 this session's line reached main by a copy and was deleted there, in a file that has the same line elsewhere: what
@@ -101,6 +101,14 @@ session l5; psync --start || fail "L5 fails: $(cat "$tmp/out")"
 [ "$(rmain)" = "$m" ] && [ "$(grep -c 'claude/l5' "$tmp/out")" = 1 ] || fail "L5 is not named in one line: $(cat "$tmp/out")"
 out_has 'claude/l5.*until they delete that branch' || fail "L5 does not say what ends it: $(cat "$tmp/out")"
 git --git-dir="$lr" branch -q -D claude/l5
+
+# L5c somebody chose in the branch, and main has that very text: nothing is missing, nothing to say
+rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+(cd "$tmp/os" && was="$(git rev-parse main)" && git switch -q -c claude/l5c && echo branch > "$d/l5c.md" && git add -A && git commit -q -m branch && git switch -q -c other "$was" && echo other > "$d/l5c.md" && git add -A && git commit -q -m other &&
+  git switch -q claude/l5c && { git merge -q other >/dev/null 2>&1; echo chosen > "$d/l5c.md"; git add -A && git commit -q -m chosen; } && git push -q origin claude/l5c) || fail "L5c setup"
+other_session "$d/l5c.md" chosen; session l5d; psync --start || fail "L5c fails: $(cat "$tmp/out")"
+out_has 'claude/l5c' && fail "L5c a branch main holds as it is, is named: $(cat "$tmp/out")"
+git --git-dir="$lr" branch -q -D claude/l5c
 
 # L5b a branch that differs from what main took only in its spaces (a list item nested otherwise): not passed over
 other_session "$d/list.md" "$(printf -- '- one\n- two')"
