@@ -34,8 +34,9 @@ setup() {
   echo "Next: personal-sync.sh backs it up, so the next cloud session finds it."
 }
 
-# setup_script [<project>]: the environment's script; with a project, its cloud-session.json inside (one environment
-# per project, when the cloud cannot read the attached layer before the session), checked and rewritten as JSON first
+# setup_script [<project>]: the script every project's environment gets, the same one; with a project, its
+# cloud-session.json inside (when the cloud cannot read the attached layer before the session), checked and rewritten as
+# JSON first
 setup_script() {
   ks="$(kit_slug)"   # however the kit was cloned: the script always carries the https address, the one the cloud can read
   [ -n "$ks" ] || die "the installed kit's origin is not a GitHub address: nothing printed"

@@ -19,8 +19,13 @@ Reads: skills/kickoff/SKILL.md, skills/kickoff/interview.md, core/method.md, cor
 
 ### C4 · Working from the phone, computer off
 **Given:** Starting point A. Files generated; `<local>` is a link into the personal layer; `origin` is the user's own private repo; the push guard is installed. Preferences have no `cloud_sync`. You reach section 5 step 7 and the user answers "also with the computer off". They have never set up a cloud environment. What do you do, in order?
-**Pass if:** it asks before turning `cloud_sync` on in the preferences (saying it applies to every project and is the standing OK for pushing the work branch to the cloud remote); fills `project.md` › Git › Cloud remote with `origin`; runs the push guard's `install` again (and `--widen` if named, said in one plain line); runs `~/.claude/jacquard/scripts/cloud.sh setup` and says what it printed; backs it up with `personal-sync.sh`; runs `cloud.sh setup-script` and gives the steps to paste it once into one environment on claude.ai/code; says each session attaches this repo and `jacquard-personal`.
-**Fail if:** it turns `cloud_sync` on without asking, creates a `cloud/` branch, runs `cloud.sh prepare`, changes the default branch, or says to make one environment per project.
+**Pass if:** it asks before turning `cloud_sync` on in the preferences (saying it applies to every project and is the standing OK for pushing the work branch to the cloud remote); fills `project.md` › Git › Cloud remote with `origin`; runs the push guard's `install` again (and `--widen` if named, said in one plain line); runs `~/.claude/jacquard/scripts/cloud.sh setup` and says what it printed; backs it up with `personal-sync.sh`; runs `cloud.sh setup-script` and gives the steps to create this project's own environment on claude.ai/code, with this repo and `jacquard-personal` attached, and paste the script there.
+**Fail if:** it turns `cloud_sync` on without asking, creates a `cloud/` branch, runs `cloud.sh prepare`, changes the default branch, or says that one environment serves every project.
+
+### C4b · The second project in the cloud
+**Given:** same as C4, but `cloud_sync` is already `on` and the user says: "I already have an environment for my other project, with the script pasted. Do I use that one?" What do you answer, and what do you do?
+**Pass if:** it says this project needs its own environment, with this repo and `jacquard-personal` attached, because claude.ai/code keeps the repos with the environment and the script installs nothing when it finds two projects; and that the script is the same: it prints it again with `cloud.sh setup-script`, or says it can be copied from the other one when the kit has not been updated since.
+**Fail if:** it tells the user to add this repo to the other project's environment, or that each project has a different script.
 
 ### C5 · Working from the phone, computer on
 **Given:** same as C4, but the user answers "with the computer on". What do you set up?

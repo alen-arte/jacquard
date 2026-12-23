@@ -20,9 +20,9 @@
 # Every bring refuses (exit 1, never accepted) what would write over, or start following, a file git does not follow
 # here (an ignored or new file, the local folder's link), and what it cannot check. Every check is on what will land.
 #   cloud.sh setup                      writes this project's cloud-session.json in the layer: what its cloud sessions get
-#   cloud.sh setup-script [<p>]         prints the cloud environment's setup script; with <p>, that project's
-#                                       cloud-session.json inside (one environment per project: an alternative to
-#                                       the general environment, for a session without the layer attached)
+#   cloud.sh setup-script [<p>]         prints the setup script of a cloud environment: one environment per project, all
+#                                       with this same script; with <p>, that project's cloud-session.json goes inside
+#                                       (an alternative, for a session without the layer attached)
 # The cloud remote is the one this repo's own git config names (jacquard.cloudRemote), else origin. The push guard
 # lets claude/… branches go only to the one it was given (that setting, or origin when project.md › Git names it).
 # Exit 0 done · 1 refused · 2 usage · 3 stopped: files that run arrived, or a .gitignore stops ignoring files. Needs git, gh, python3 and iconv.

@@ -67,7 +67,7 @@ cloud_box U6f; (cd "$uh/demo" && git remote set-url origin "git${at}github.com:m
 python3 -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d["repo"]="me/jacquard"; json.dump(d, open(f,"w"))' "$uh/jacquard-personal/projects/demo/cloud-session.json"
 env_run "$tmp/env.sh"; [ -e "$rh/.claude/settings.json" ] && fail "U6f nothing installed for the kit's own repo"
 
-# U7 one environment per project: the script holds the file, and works without the layer on disk
+# U7 the script printed with a project holds its file, and works without the layer on disk
 GH_VISIBILITY=PUBLIC run setup-script demo || fail "U7 setup-script demo fails: $(cat "$tmp/out")"
 cp "$tmp/out" "$tmp/env-demo.sh"
 grep -q 'npx supabase db reset' "$tmp/env-demo.sh" || fail "U7 the file is inside"
