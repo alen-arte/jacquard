@@ -37,9 +37,8 @@ setup() {
 # setup_script [<project>]: the environment's script; with a project, its cloud-session.json inside (one environment
 # per project, when the cloud cannot read the attached layer before the session), checked and rewritten as JSON first
 setup_script() {
-  ks="$(kit_slug)"
-  case "$(git -C "$kit" remote get-url origin 2>/dev/null)" in https://github.com/*) ;; *) ks="" ;; esac
-  [ -n "$ks" ] || die "the installed kit's origin is not a GitHub https address, which a cloud environment could fetch: nothing printed"
+  ks="$(kit_slug)"   # however the kit was cloned: the script always carries the https address, the one the cloud can read
+  [ -n "$ks" ] || die "the installed kit's origin is not a GitHub address: nothing printed"
   [ "$(gh repo view "$ks" --json visibility -q .visibility 2>/dev/null)" = PUBLIC ] \
     || die "the kit's repo $ks is not public (or could not be checked): a cloud environment could not fetch it. Nothing printed"
   v="$(kit_version "$kit")"; [ -n "$v" ] || die "the installed kit has no version in its CHANGELOG: nothing printed"

@@ -62,8 +62,19 @@ grep -q "KIT_MIN='9.9.9'" "$tmp/env.sh" || fail "U3 the minimum kit version is i
 grep -qE 'me/demo|notes|supabase' "$tmp/env.sh" && fail "U3 the general script holds no project data"
 bash -n "$tmp/env.sh" || fail "U3 the script parses"
 run setup-script && fail "U3 setup-script goes on when the kit's repo is not public"
-(cd "$kr" && git remote set-url origin "git${at}github.com:me/jacquard.git")
-GH_VISIBILITY=PUBLIC run setup-script && fail "U3 setup-script takes a kit address that is not https"
+# U3b a kit cloned over ssh prints the very same script, with the https address the cloud can fetch; an address that is
+# not GitHub's prints nothing
+for address in "git${at}github.com:me/jacquard.git" "ssh://git${at}github.com/me/jacquard.git" "git${at}github.com:me/jacquard"; do
+  (cd "$kr" && git remote set-url origin "$address")
+  GH_VISIBILITY=PUBLIC run setup-script || fail "U3b setup-script refuses a kit at $address: $(cat "$tmp/out")"
+  cmp -s "$tmp/out" "$tmp/env.sh" || fail "U3b the script for $address is not the https one: $(grep KIT_URL= "$tmp/out")"
+  run setup-script && fail "U3b setup-script goes on at $address when the kit's repo is not public"
+done
+for address in "git${at}gitlab.com:me/jacquard.git" "http://github.com/me/jacquard.git" "$tmp/kit.git"; do
+  (cd "$kr" && git remote set-url origin "$address")
+  GH_VISIBILITY=PUBLIC run setup-script && fail "U3b setup-script takes $address, which is not GitHub's"
+  grep -q KIT_MIN "$tmp/out" && fail "U3b something printed for $address"
+done
 (cd "$kr" && git remote set-url origin https://github.com/me/jacquard.git)
 
 # U11 setup-script for one project carries its file only after reading it as JSON: a file built to end the script's
