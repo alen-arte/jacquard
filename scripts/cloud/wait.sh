@@ -10,11 +10,11 @@ after_yes="Show the user the result. Only on their yes: personal-sync.sh --settl
 # side: what the join is compared with: the layer's main when it is what came in, else this session (a branch came in)
 side() { case "$(merge_title)" in *"$the_main") echo MERGE_HEAD ;; *) echo HEAD ;; esac; }
 
-# show_join: what the join, as the files are now, changes in this project's documents on the layer's main; of a new file,
-# its first lines
-show_join() {
-  echo "What it changes on the layer's main:"
-  git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -M -U0 "$(side)" -- "projects/$name" | plain | awk '
+# show_join: what the join, as the files are now, changes in this project's documents on the layer's main
+show_join() { echo "What it changes on the layer's main:"; show_diff "$(side)" -- "projects/$name"; }
+# show_diff <what git diff compares>: the lines that change, file by file, for the user; of a new file, its first lines
+show_diff() {
+  git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -M -U0 "$@" | plain | awk '
     function more() { if (n > m) print "    … and " n - m " more lines: read the file" }
     /^diff --git / { more(); head = 1; n = 0; m = 60; next }
     head && /^new file / { m = 10; next }
@@ -32,7 +32,7 @@ hold() {
   if [ "$(side)" = MERGE_HEAD ]; then
     if set_aside; then _safe=" This session's own commits are safe on the layer's $lb."; else _safe=" ⚠ This session's commits could not go up: they are only on this machine."; fi
   fi
-  if [ "$closing" = 1 ]; then git merge --abort; echo "⚠ $1, and nobody is here to look.$_safe The files here are as they were; the next session joins them (personal-sync.sh --start)."; return 0; fi
+  if [ "$closing" = 1 ]; then undo_join; echo "⚠ $1, and nobody is here to look.$_safe The files here are as they were; the next session joins them (personal-sync.sh --start)."; return 0; fi
   echo "$1.$_safe Nothing went to the layer's main yet."
   say_changed HEAD; show_join
   echo "$after_yes What should not come back: take it out of the file first."
@@ -45,7 +45,7 @@ hold() {
 # to choose: all goes back, and returns 0.
 both_sides() {
   if [ "$closing" = 1 ]; then
-    git merge --abort
+    undo_join
     if set_aside; then _safe="This session's own commits are safe on the layer's $lb."; else _safe="⚠ This session's commits could not go up: they are only on this machine."; fi
     echo "⚠ $1 changed the same lines as this session, and nobody is here to choose. $_safe The files here are as they were; the next session joins them (personal-sync.sh --start)."
     return 0
@@ -99,7 +99,7 @@ settle() {
     if [ -n "$(git ls-files -u)" ]; then
       branch="$(git symbolic-ref -q --short HEAD || true)"; remote="$(git config --get "branch.$branch.remote" || echo origin)"
       both_sides "${_title#"$merge_mark "}"
-    else git merge --abort 2>/dev/null || die "a join was cut half way and files changed since: show the user. Nothing done"; fi
+    else undo_join || die "a join was cut half way and files changed since: show the user. Nothing done"; fi
     settle "$@"; return 0   # nothing waits now (exit 3 above otherwise); a .from-main a cut run left is named
   fi
   { git -c core.quotePath=false diff --name-only --no-renames HEAD; git -c core.quotePath=false ls-files -u | cut -f2; } | sort -u > "$tmpd/joined"

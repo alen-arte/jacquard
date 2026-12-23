@@ -197,7 +197,7 @@ cloud_session claude/l9b; cloud_commit "$cl" projects/demo/docs/l9.md l9; cloud_
 run bring --layer claude/l9b || fail "L9 bring --layer refuses when the layer's main here is behind: $(cat "$tmp/out")"
 [ -f "$p/docs/l9.md" ] && grep -qx 'other session' "$layer/projects/other/index.md" || fail "L9 both came"
 out_has 'other project' && fail "L9 other projects' documents are not counted (each project sees only its own): $(cat "$tmp/out")"
-cloud_session claude/l9c; cloud_commit "$cl" preferences.md 'by hand'; cloud_send "$cl" main
+cloud_session claude/l9c; cloud_commit "$cl" loose.txt 'by hand'; cloud_send "$cl" main
 cloud_session claude/l9d; cloud_commit "$cl" projects/demo/docs/l9d.md l9d; cloud_send "$cl"
 h="$(lhead)"; run bring --layer claude/l9d && fail "L9 a main that moved outside the project folders comes in through --layer"
 [ "$(lhead)" = "$h" ] || fail "L9 nothing moved"

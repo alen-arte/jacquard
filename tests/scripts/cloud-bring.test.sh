@@ -23,12 +23,11 @@ run bring || fail "L2 bring fails when the layer went apart: $(cat "$tmp/out")"
 (cd "$layer" && git rev-parse -q --verify main^2 >/dev/null) && fail "L2 no merge commit: this computer's commits go on top"
 (cd "$layer" && git push -q origin main)
 echo there >> "$p/project.md"; commit_layer there
-cloud_session claude/apart2; cloud_commit "$cl" preferences.md 'from the cloud'; cloud_send "$cl" main
+cloud_session claude/apart2; cloud_commit "$cl" loose.txt 'from the cloud'; cloud_send "$cl" main
 h="$(lhead)"; m="$(rmain)"
 run bring && fail "L2 bring takes a change outside the projects when the layer went apart"
 [ "$(lhead)" = "$h" ] || fail "L2 the layer's main did not move"
-out_has preferences.md || fail "L2 the stop names it: $(cat "$tmp/out")"
-out_has 'another of your computers' || fail "L2 says where changed preferences may come from: $(cat "$tmp/out")"
+out_has loose.txt || fail "L2 the stop names it: $(cat "$tmp/out")"
 out_has 'pull --rebase' && fail "L2 never sends the user to a pull that skips the check: $(cat "$tmp/out")"
 git --git-dir="$lr" update-ref refs/heads/main "$(cd "$layer" && git rev-parse main~1)"
 (cd "$layer" && git reset -q --hard main~1 && git push -q origin main)
@@ -54,8 +53,8 @@ confine_case() {  # <case> <what> : the cloud session's last commit is sent to t
   out_has "$3" || fail "$1 the stop names it ($2): $(cat "$tmp/out")"
   git --git-dir="$lr" update-ref refs/heads/main "$h"
 }
-cloud_session claude/c1; cloud_commit "$cl" preferences.md 'new prefs'; cloud_send "$cl" main
-confine_case L3a 'a file outside the projects' preferences.md
+cloud_session claude/c1; cloud_commit "$cl" loose.txt x; cloud_send "$cl" main   # the preferences: prefs-push.test.sh P12
+confine_case L3a 'a file outside the projects' loose.txt
 cloud_session claude/c2; cloud_commit "$cl" projects/demo/cloud-session.json '{}'; cloud_send "$cl" main
 confine_case L3b 'cloud-session.json' cloud-session.json
 cloud_session claude/c3; (cd "$cl" && ln -s /etc/passwd projects/demo/docs/l.md && git add -A && git commit -q -m l); cloud_send "$cl" main

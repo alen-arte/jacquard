@@ -5,12 +5,14 @@
 # Usage: bash-guard.sh <local folder>   (the hook input on stdin; prints a decision, or nothing to leave it to the rules)
 # On the command as the shell will see it (JSON escapes decoded):
 #   - plain commands (no shell operators outside literal quotes, one line) that cannot push: grep (not rg: --pre runs a program), git log, diff,
-#     show, status, `git commit -m`/`-F`, and the kit's own scripts but protected-push.sh: nothing. So is a commit whose
+#     show, status, `git commit -m`/`-F`, and the kit's own scripts but protected-push.sh and prefs-push.sh: nothing. So is a commit whose
 #     message is a quoted heredoc (`git commit -m "$(cat <<'EOF' … EOF )"`, literal inside)
 #   - `git push [-u] <remote> <branch>` (or `<branch>:<branch>`, the same name), alone: Away denies; Present runs
 #     push-guard.sh check <remote> in the command's folder: no guard there (none installed, or someone else's hook)
 #     asks, a remote that is not the project's asks, a guard out of date or worked around denies
 #   - protected-push.sh: Away denies; Present asks, naming the destination (its ask rule does too)
+#   - any command that names prefs-push, however it is quoted: Away denies, Present asks (its ask rule does too): that
+#     prompt is the user's yes to sending the preferences every project loads
 #   - any other command with a word "push" (or send-pack, http-push) once quotes, backslashes and backslash-newlines
 #     are gone, or with $ or a backtick and a word "git": Away denies, Present asks
 #   - a git fetch: Away denies
@@ -90,7 +92,7 @@ if [ "$plain" = 1 ]; then
     "git commit -m "*|"git commit -F "*) exit 0 ;;
   esac
   printf '%s\n' "$cmd" | grep -Eq '^~/\.claude/jacquard/scripts/[A-Za-z0-9_-]+\.sh( |$)' &&
-    ! printf '%s\n' "$cmd" | grep -Eq '^~/\.claude/jacquard/scripts/protected-push\.sh|--widen' && exit 0
+    ! printf '%s\n' "$cmd" | grep -Eq '^~/\.claude/jacquard/scripts/(protected|prefs)-push\.sh|--widen' && exit 0
 fi
 if [ "$cmd" = "${kit}push-guard.sh install --widen" ]; then
   away && decide deny "$park"
@@ -135,6 +137,10 @@ has() { printf '%s\n' "$words" | grep -qix "$1"; }
 # $ or a backtick next to git: on one line, outside literal quotes; on several, anywhere (a quote after a # or in an
 # unquoted heredoc is no quote to the shell, so lit cannot tell what is literal there)
 case "$cmd" in *"$nl"*) dyn="$cmd" ;; *) dyn="$lit" ;; esac
+if printf '%s\n' "$words" | grep -qi 'prefs-push'; then
+  away && decide deny "$park"
+  decide ask "This sends the change to your preferences, which every project loads, to your private repo. Approve only if you saw the lines that change and want them."
+fi
 has fetch && has git && away && decide deny "$park"
 if has push || has send-pack || has http-push || printf '%s\n' "$words" | grep -q 'protected-push' ||
    { has git && printf '%s' "$dyn" | grep -q '[$`]'; }; then

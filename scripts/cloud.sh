@@ -7,7 +7,7 @@
 # Usage (inside the project repo):
 #   cloud.sh status                     what the cloud brought: code branches, the layer's main, layer branches; only reads
 #   cloud.sh bring                      the layer's main, forward, when all it brings is plain documents in project
-#                                       folders; this computer's own layer commits go on top (merged instead with a
+#                                       folders, or the preferences; this computer's own layer commits go on top (merged instead with a
 #                                       crossed history: both joined the same branch). Changes not backed up
 #                                       stay as they are; it stops only where the cloud changed the same file
 #   cloud.sh bring --layer <b>          a layer branch a cloud session left (its main had moved): this project's folder
@@ -31,7 +31,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
 . "$here/common-core.sh"   # die, remote_ok, local_folder, away_active
 . "$here/common.sh"   # cloud_remote, layer_project; its parts use more of both
 usage() { echo "usage: cloud.sh status | bring [--layer <branch> | <branch>] | accept-runs <branch> <tip> | setup | setup-script [<project>]" >&2; exit 2; }
-[ "${CLAUDE_CODE_REMOTE:-}" != true ] || die "cloud.sh runs on the computer only: in a cloud session, push your claude/… branch and back up the layer with personal-sync.sh"
+[ "${CLAUDE_CODE_REMOTE:-}" != true ] || die "cloud.sh runs on the computer only: in a cloud session, push your claude/… branch; personal-sync.sh --start brings the layer's documents and personal-sync.sh backs them up"
 for t in python3 iconv; do command -v "$t" >/dev/null || die "$t is missing: nothing done"; done
 kit="${JACQUARD_KIT:-$(cd "$here/.." && pwd)}"   # the installed kit
 remote="$(cloud_remote || echo origin)"

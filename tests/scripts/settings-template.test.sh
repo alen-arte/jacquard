@@ -134,10 +134,12 @@ for r in 'Bash(~/.claude/jacquard/scripts/push-guard.sh install)' 'Bash(~/.claud
   printf '%s\n' "$allow" | grep -qxF "$r" || fail "S10 no exact allow rule $r"
 done
 [ "$(printf '%s\n' "$allow" | grep -c 'push-guard')" = 2 ] || fail "S10 push-guard.sh must have exactly the two allow rules (install, check)"
-for r in 'Bash(~/.claude/jacquard/scripts/protected-push.sh *)' 'Bash(~/.claude/jacquard/scripts/push-guard.sh install --widen)'; do
+for r in 'Bash(~/.claude/jacquard/scripts/protected-push.sh *)' 'Bash(~/.claude/jacquard/scripts/prefs-push.sh *)' 'Bash(~/.claude/jacquard/scripts/push-guard.sh install --widen)'; do
   printf '%s\n' "$ask" | grep -qxF "$r" || fail "S10 no ask rule $r (it lets Claude push more, so the user says yes)"
 done
 printf '%s\n' "$allow" | grep -q 'protected-push' && fail "S10 no allow rule may cover protected-push.sh"
+printf '%s\n' "$allow" | grep -q 'prefs-push' && fail "S10 no allow rule may cover prefs-push.sh"
+grep -qF '`~/.claude/jacquard/scripts/prefs-push.sh' "$kit/core/git.md" || fail "S10 core/git.md does not spell prefs-push.sh as the ask rule does"
 grep -qF '`~/.claude/jacquard/scripts/protected-push.sh' "$kit/core/git.md" || fail "S10 core/git.md does not spell protected-push.sh as the ask rule does"
 
 # S11 · What would turn the guard off is denied: its markers, husky's switch, other git settings, redirects into git's

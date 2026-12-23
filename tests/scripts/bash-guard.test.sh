@@ -87,6 +87,19 @@ expect ask B2 "grep \\\"$(printf '\303')'\\\" x; git push origin r1-x"
 case "$(hook '~/.claude/jacquard/scripts/protected-push.sh origin main'; printf '%s' "$out")" in
   *"pushes main to origin"*) ;; *) fail "B2 the protected-push prompt names the destination and the remote: $out";; esac
 
+# B8 · sending the preferences always asks, however the command is written: that prompt is the user's yes. Naming the
+# script in a commit message or a search does not
+id=0123456789abcdef0123456789abcdef01234567
+for c in "~/.claude/jacquard/scripts/prefs-push.sh $id" "sh ~/.claude/jacquard/scripts/prefs-push.sh $id" "'prefs-push.sh' $id" \
+         "/srv/kit/scripts/prefs-push.sh $id" "~/.claude/jacquard/scripts/prefs-pu\\\\sh.sh $id" \
+         "~/.claude/jacquard/scripts/personal-sync.sh; ~/.claude/jacquard/scripts/prefs-push.sh $id" "~/.claude/jacquard/scripts/prefs-pu\\\\\\nsh.sh $id"; do
+  expect ask B8 "$c"
+done
+hook "~/.claude/jacquard/scripts/prefs-push.sh $id"
+case "$out" in *"your preferences"*) ;; *) fail "B8 the prompt says what it sends: $out";; esac
+expect none B8 'grep -n prefs-push core/git.md'
+expect none B8 'git commit -m \"R93: prefs-push.sh\"'
+
 # B3 · Present: a guard out of date denies (approving would not help: the stub refuses); no guard in that repo asks
 printf '\n' >> "$kc/scripts/push-guard/hook.sh"
 expect deny B3 'git push origin r1-x'
@@ -146,7 +159,8 @@ done
 # B4 · Away (this session): every push and fetch is denied with a park message; read-only work and commits pass
 CLAUDE_PROJECT_DIR="$r" CLAUDE_CODE_SESSION_ID=s1 "$guard" on .jacquard >/dev/null 2>&1
 for c in 'git push origin r1-x' 'git fetch origin' 'cd x && git  push -u origin r1' 'g\\it push origin main' 'env git push origin r1' \
-         '~/.claude/jacquard/scripts/protected-push.sh origin main' 'git status; git fetch' 'git push personal demo:demo'; do
+         '~/.claude/jacquard/scripts/protected-push.sh origin main' 'git status; git fetch' 'git push personal demo:demo' \
+         "~/.claude/jacquard/scripts/prefs-push.sh $id"; do
   expect deny B4 "$c"
   case "$out" in *park*) ;; *) fail "B4 the denial says to park the step: $out";; esac
 done

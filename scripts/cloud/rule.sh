@@ -30,10 +30,17 @@ secret_shape() {
   return 1
 }
 
-# confine_problem <new mode> <path in the layer> [<project>]: why that change may not come from the cloud, or nothing.
-# Only a plain file (or its deletion) inside projects/<a project>/, <project>'s when named; never a project's
-# cloud-session.json, which the computer writes (cloud.sh setup); a name doc_problem accepts.
+# confine_problem <new mode> <path in the layer> [<project>] [<new blob>]: why that change may not come from the cloud,
+# or nothing. Only a plain file (or its deletion) inside projects/<a project>/, <project>'s when named; never a
+# project's cloud-session.json, which the computer writes (cloud.sh setup); a name doc_problem accepts. With no project
+# named (the layer's main, where only prefs-push.sh and a computer's backup change them), also the preferences, unless
+# deleted, blank or not a plain file.
 confine_problem() {
+  if [ "$2" = preferences.md ] && [ -z "${3:-}" ]; then
+    { [ "$1" = 100644 ] && git cat-file blob "${4:-none}" 2>/dev/null | grep -q '[^[:space:]]'; } ||
+      echo "deleted, blank or not a plain file, and every project loads it"
+    return
+  fi
   case "$2" in projects/?*/?*) ;; *) echo "outside the project folders"; return ;; esac
   _r="${2#projects/}"; _pj="${_r%%/*}"; _r="${_r#*/}"
   project_ok "$_pj" || { echo "an unusual project folder"; return; }
@@ -54,8 +61,8 @@ confined() {
   _raw="$(git -c core.quotePath=false diff --raw --no-renames "$1" "$2" -- 2>/dev/null)" || { echo "  git could not compare them"; return 1; }
   _bad="$(printf '%s\n' "$_raw" | sed '/^$/d' | while IFS= read -r _l; do
     _m="${_l%%"$tab"*}"; _f="${_l#*"$tab"}"
-    _m="$(printf '%s' "$_m" | cut -d' ' -f2)"
-    _why="$(confine_problem "$_m" "$_f" "${3:-}")"
+    _o="$(printf '%s' "$_m" | cut -d' ' -f4)"; _m="$(printf '%s' "$_m" | cut -d' ' -f2)"
+    _why="$(confine_problem "$_m" "$_f" "${3:-}" "$_o")"
     [ -z "$_why" ] || printf '%s: %s\n' "$_why" "$_f"
   done)"
   [ -n "$_bad" ] || return 0
@@ -87,13 +94,6 @@ crossed() { [ "$(git merge-base --all "$1" "$2" | grep -c .)" != 1 ]; }
 layer_deleted() {
   _n="$(git diff --name-only --no-renames --diff-filter=D "$1" "$2" | grep -c . || true)"
   [ "$_n" = 0 ] || echo "$_n file(s) deleted in the cloud"
-}
-
-# prefs_origin <base> <tip>: run in the layer. One line when the preferences change from base to tip: the cloud never
-# backs them up, so they most likely come from another computer. Nothing when they do not.
-prefs_origin() {
-  git diff --quiet "$1" "$2" -- preferences.md ||
-    echo "preferences.md may come from another of your computers, whose backup includes it."
 }
 
 # layer_instructions <base> <tip>: run in the layer. The files from base to tip that every session loads or obeys: the

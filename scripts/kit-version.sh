@@ -25,9 +25,9 @@ case "$1" in
     v="$(version_of "$2")"; [ -n "$v" ] || exit 0
     if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then   # the cloud's kit is the one its cloud-session.json names
       if behind "$v" "$installed"; then
-        echo "Jacquard: this project is on kit $v; this cloud session's kit is $installed. Say so in one line in your first reply: on the computer, /jacquard-update, then cloud.sh setup and personal-sync.sh. Change nothing for it here."
+        echo "Jacquard: this project is on kit $v; this cloud session's kit is $installed. Say so in one line in your first reply, and that it can wait: work and documents are up to date all the same. The next time the user works on the computer: /jacquard-update, then cloud.sh setup and personal-sync.sh. Change nothing for it here."
       elif behind "$installed" "$v"; then
-        echo "Jacquard: this project is on kit $v; this cloud session's kit is $installed, older, so some of its rules may be missing here. Say so in one line in your first reply: on the computer, cloud.sh setup, then personal-sync.sh."
+        echo "Jacquard: this project is on kit $v; this cloud session's kit is $installed, older, so some of its rules may be missing here. Say so in one line in your first reply, and that it can wait: work and documents are up to date all the same. The next time the user works on the computer: cloud.sh setup, then personal-sync.sh."
       fi
     elif behind "$v" "$installed"; then
       echo "Jacquard: this project is on kit $v; the installed kit is $installed. Say so in one line in your first reply and offer /jacquard-update; do not run it unasked. If this session goes into Away, note it in the Away report instead of asking."

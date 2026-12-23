@@ -30,11 +30,11 @@ layer_cross() {
   awk 'NR == FNR { m[tolower($0)]; next } tolower($0) in m' "$tmpd/moving" "$tmpd/dirty" | plain
 }
 
-# cross_stop <files> <what not done>: stops on a crossing, naming whose it is: this project's first (back it up here);
-# else each other project, with the line that frees it and a terminal way that leaves its kit-update backup out
+# cross_stop <files> <what not done>: stops on a crossing, naming whose it is: this project's first, or the
+# preferences, which any project's backup takes (back it up here); else each other project, with the line that frees it and a terminal way that leaves its kit-update backup out
 cross_stop() {
   _in="$(printf '%s\n' "$1" | capped_line)"
-  ! printf '%s\n' "$1" | grep -qi "^projects/$name/" ||
+  ! printf '%s\n' "$1" | grep -qi -e "^projects/$name/" -e '^preferences\.md$' ||
     die "changes not backed up here that the cloud changed too (in $_in): back them up first (personal-sync.sh), then cloud.sh bring again. $2"
   _ways=""
   for _pj in $(printf '%s\n' "$1" | sed -n 's#^projects/\([^/]*\)/.*#\1#p' | sort -u); do

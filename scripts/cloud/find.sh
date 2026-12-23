@@ -44,10 +44,9 @@ code_status() {
 # layer_detail <base> <tip>: in the layer, what moving its main from base to tip brings
 layer_detail() {
   _i="$(layer_instructions "$1" "$2")"
-  [ -z "$_i" ] || echo "  ⚠ instruction files written in the cloud: $_i"
+  [ -z "$_i" ] || echo "  ⚠ instruction files changed: $_i"
   _d="$(layer_deleted "$1" "$2")"; [ -z "$_d" ] || echo "  $_d"
   _c="$(confined "$1" "$2")" || printf '  ✗ cloud.sh bring stops on:\n%s\n' "$_c"
-  _p="$(prefs_origin "$1" "$2")"; [ -z "$_p" ] || echo "  $_p"
 }
 
 # others_only <ref> <up>: run in the layer. 0 when every file the branch's own commits touch (a move as both its

@@ -55,21 +55,20 @@ bring_code() {
 say_incoming() {
   confined "$1" "$2" "${3:-}" || return 1
   _i="$(layer_instructions "$1" "$2")"
-  [ -z "$_i" ] || echo "⚠ instruction files written in the cloud, which sessions here now follow: $_i"
+  [ -z "$_i" ] || echo "⚠ instruction files changed, which sessions here now follow: $_i"
   layer_deleted "$1" "$2"
 }
 
 # layer_forward <up>: in the layer, on main, up being the commit of the remote's main just fetched and not in main:
-# main forward to it when everything new is a plain document in a project folder; this computer's own commits go on
-# top. With a crossed history (this computer and a cloud session joined the same branch) both are merged instead, and
+# main forward to it when everything new is a plain document in a project folder, or the preferences; this computer's
+# own commits go on top. With a crossed history (this computer and a cloud session joined the same branch) both are merged instead, and
 # the check reads the result: one base alone would hide part of what comes. Main is read once (at): a backup another
 # project makes meanwhile stops the move.
 layer_forward() {
   at="$(git rev-parse refs/heads/main)"
   _base="$(git merge-base "$at" "$1")" || die "the layer's main shares no history with its remote's: nothing done"
   if crossed "$at" "$1"; then layer_uncross "$1"; return 0; fi
-  _po="$(prefs_origin "$_base" "$1")"
-  say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done.${_po:+ $_po} To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
+  say_incoming "$_base" "$1" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git rebase $1 (what was shown, nothing newer), then personal-sync.sh"
   # a fast-forward lands on $1; a rebase first puts $1 here whole, then this computer's commits on top
   no_overwrite "$(git rev-parse "$1^{tree}")" "the layer's main from the cloud" || die "nothing done"
   no_unchecked "the layer's main from the cloud" || die "nothing done"
@@ -88,8 +87,7 @@ layer_forward() {
 layer_uncross() {
   _new="$(layer_build "$at" merge "$1" "Join the layer's main from its remote")" ||
     no_build "this computer's layer commits and the cloud's" "$_base" "$at" "$1" "nothing done, the layer is as it was" "git merge $1, resolve each file, git add it, git commit"
-  _po="$(prefs_origin "$at" "$_new")"
-  say_incoming "$at" "$_new" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done.${_po:+ $_po} To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git merge $1 (what was shown, nothing newer), then personal-sync.sh"
+  say_incoming "$at" "$_new" || die "the layer's remote holds changes this computer never takes from the cloud (above): nothing done. To look at them, in the personal layer from your terminal: git log -p main..$1. Only if the user wants them: git merge $1 (what was shown, nothing newer), then personal-sync.sh"
   no_overwrite "$(git rev-parse "$_new^{tree}")" "the layer's main from the cloud" || die "nothing done"
   no_unchecked "the layer's main from the cloud" || die "nothing done"
   layer_move "$at" "$_new" "nothing done"

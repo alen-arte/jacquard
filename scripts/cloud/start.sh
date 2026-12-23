@@ -44,10 +44,7 @@ begin() {
   _h="$(git rev-parse HEAD)"
   case "$(layer_position HEAD "$up")" in
     behind)
-      _w="$(in_place "$up")"
-      if [ -n "$_w" ]; then echo "⚠ $the_main brings files that are already here and git does not follow ($_w): move or rename them, then run this again. Nothing changed here"; return 0; fi
-      layer_git merge -q --ff-only "$up" >/dev/null 2>&1 ||
-        { _w="$(layer_cross HEAD "$up" | capped_line)"; echo "⚠ $the_main could not come in${_w:+: changes here that are not backed up are in files it changes too ($_w)}. Nothing changed here"; return 0; }
+      come_forward || return 0
       say_changed "$_h" HEAD ;;
     same) ;;
     *) send; [ "$sent" = 1 ] || return 0 ;;

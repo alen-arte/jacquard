@@ -5,8 +5,9 @@
 #   - refuses while the Away guard is on (nothing is pushed during a block; its closing runs this once the guard is off) and when the layer has an operation half done;
 #   - commits only projects/<name>/ (what the layer ignores and a kit update's migration-backup/ stay out; other
 #     projects' changes are left as they are, unnamed: each project sees only its own) and, on the computer, the
-#     preferences every project loads, when they changed, in a commit of their own (prefs_commit). The layer's other
-#     loose files are backed up by hand;
+#     preferences every project loads, when they changed, in a commit of their own (prefs_commit; a cloud session
+#     only shows the change: prefs-push.sh sends it, on the user's yes). The layer's other loose files are backed up
+#     by hand;
 #   - pushes main fast-forward only, listing what goes up.
 # On the computer: the layer is on main, and the remote is a private GitHub repo with no other collaborators; it never
 # merges or rebases: when the remote went ahead, it fetches and stops.
@@ -28,15 +29,14 @@ here="$(cd "$(dirname "$0")" && pwd)"; parts="$here/cloud"
 . "$here/common.sh"   # layer_project, layer_ready, private_remote
 . "$parts/rule.sh"   # layer_position; its parts in the cloud use more
 
-# prefs_commit: run at the layer's top. preferences.md in a commit of its own when it changed, saying how many lines,
-# never which. Left out, saying why: in the cloud; missing, blank or a link (an accident here would reach every
-# session); removed or half merged in git. Whatever happens to it, the project's backup goes on. Sets prefs (1: committed).
+# prefs_commit: on the computer, at the layer's top (a cloud session: cloud/prefs.sh). preferences.md in a commit of its
+# own when it changed, saying how many lines, never which. Left out, saying why: missing, blank or a link (an accident
+# here would reach every session); removed or half merged in git. Whatever happens to it, the project's backup goes on. Sets prefs (1: committed).
 prefs_commit() {
   prefs=0; _f=preferences.md; _no="⚠ $_f, which every project loads, was not backed up:"
   _fix="In the personal layer, from your terminal:"
   _s="$(git status --porcelain -- "$_f")" || { echo "$_no git could not read its state. $_fix git status"; return 0; }
   [ -n "$_s" ] || return 0
-  if [ "$cloud" = 1 ]; then echo "$_no only the computer backs it up, so make this change there"; return 0; fi
   if [ -L "$_f" ]; then echo "$_no it is a link, and your latest text may be in the file it points to: put the file itself back"; return 0; fi
   if ! grep -q '[^[:space:]]' "$_f" 2>/dev/null; then
     _way="git checkout HEAD -- $_f brings back the last one; if you meant it, commit it there"
@@ -83,8 +83,8 @@ EOF
 if [ "$cloud" = 1 ]; then
   command -v iconv >/dev/null || die "iconv is missing: nothing done"
   tmpd="$(mktemp -d)"; trap 'rm -rf "$tmpd"' EXIT; trap 'exit 1' INT TERM HUP
-  for _part in layer-git ignored inbound layer-move meet wait save start; do . "$parts/$_part.sh"; done
-  settle "$@"
+  for _part in layer-git ignored inbound layer-move prefs meet wait save start; do . "$parts/$_part.sh"; done
+  prefs_back; settle "$@"
 fi
 # the layer: a repo of its own, nothing half done; on the computer, on main
 if [ "$cloud" = 1 ]; then layer_ready any; else layer_ready; fi
@@ -107,11 +107,11 @@ git add -A -- "$@"
 git -c core.quotePath=false diff --cached --name-only --diff-filter=A -- "$@" | say_first
 if git diff --cached --quiet -- "$@"; then committed=0; else git commit -q -m "$msg" -- "$@"; committed=1; fi
 [ -z "$nested" ] || printf 'Not backed up (a git repo of its own inside the project folder):\n%s\n' "$(printf '%s\n' "$nested" | plain | capped)"
-prefs_commit
+prefs=0; [ "$cloud" = 1 ] || prefs_commit
 kept="$( [ $((committed + prefs)) = 0 ] || echo ' (what was committed stays here)')"
 up_ref="refs/remotes/$remote/main"
 
-if [ "$cloud" = 1 ]; then if [ "$start" = 1 ]; then begin; else save; fi; exit 0; fi
+if [ "$cloud" = 1 ]; then if [ "$start" = 1 ]; then begin; else save; fi; prefs_say; exit 0; fi
 
 # on the computer: push main, fast-forward only, after saying what goes up
 st=0; git ls-remote --exit-code "$remote" refs/heads/main >/dev/null 2>&1 || st=$?

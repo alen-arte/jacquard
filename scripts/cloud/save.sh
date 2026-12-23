@@ -5,6 +5,16 @@
 # main_now: the layer's main as it is on GitHub, in up. Returns 1 when it cannot be reached.
 main_now() { git fetch -q "$remote" "+refs/heads/main:$up_ref" 2>/dev/null && up="$(git rev-parse "$up_ref")"; }
 
+# come_forward: this session's branch, behind the layer's main (up), forward to it. Returns 1, saying why, when it cannot.
+come_forward() {
+  _w="$(in_place "$up")"
+  [ -z "$_w" ] || { echo "⚠ $the_main brings files that are already here and git does not follow ($_w): move or rename them, then run this again. Nothing changed here"; return 1; }
+  prefs_aside "$up"; _ff=0; layer_git merge -q --ff-only "$up" >/dev/null 2>&1 || _ff=1; prefs_back
+  [ "$_ff" = 1 ] || return 0
+  _w="$(layer_cross HEAD "$up" | capped_line)"
+  echo "⚠ $the_main could not come in${_w:+: changes here that are not backed up are in files it changes too ($_w)}. Nothing changed here"; return 1
+}
+
 # send: this session's commits to the layer's main (up, just read), forward only. When main moved, it is joined here
 # first; when another session moves it at the same moment, again, up to 3 times. What does not pass the check goes
 # nowhere; what main cannot take goes to a claude/ branch (aside). Sets sent (1: main holds everything here). Exits 3

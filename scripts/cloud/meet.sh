@@ -1,7 +1,7 @@
 # Jacquard cloud sync, sourced by personal-sync.sh in a cloud session: joining other sessions' work with this one's, in
 # place, in the attached personal layer. A join gets its commit only once its result passed the check; one that has to
 # wait for the user goes on in wait.sh. Runs at the layer's top. Needs common-core.sh, common.sh, rule.sh, layer-git.sh, inbound.sh (in_the_way), ignored.sh (unquoted),
-# layer-move.sh (layer_cross), and personal-sync.sh's name, branch, remote, up_ref, kept and tmpd.
+# layer-move.sh (layer_cross), prefs.sh (prefs_aside, prefs_back), and personal-sync.sh's name, branch, remote, up_ref, kept and tmpd.
 merge_mark="Joined in a cloud session:"
 the_main="the layer's main"
 
@@ -44,9 +44,11 @@ copied() {
   if [ "$_all" = 1 ]; then echo all; elif [ "$_had" != 0 ]; then echo some; else echo none; fi
 }
 
-# say_changed <from> [<to>]: the files of this project, and the preferences, that what came in changed (to: as they are here)
+# say_changed <from> [<to>]: the files of this project, and the preferences, that what came in changed (without to: by
+# a join half done, as git holds it, so a change to the preferences made here is not taken for what came in)
 say_changed() {
-  _c="$(git -c core.quotePath=false diff --name-only --no-renames "$1" ${2:+"$2"} -- "projects/$name" preferences.md | sort -u | plain | capped 60)"
+  if [ $# = 1 ]; then set -- --cached "$1"; fi
+  _c="$(git -c core.quotePath=false diff --name-only --no-renames "$@" -- "projects/$name" preferences.md | sort -u | plain | capped 60)"
   [ -z "$_c" ] || printf 'Changed by what came in (read each again before using or editing it):\n%s\n' "$_c"
 }
 
@@ -64,15 +66,19 @@ in_place() {
 join() {
   _w="$(in_place "$1")"
   [ -z "$_w" ] || { why="$2 brings files that are already here and git does not follow ($_w): move or rename them here first"; return 1; }
+  prefs_aside "$1"
   if layer_git merge -q --no-commit --no-ff -m "$merge_mark $2" "$1" >/dev/null 2>&1; then
-    _bad="$(confined "$up" "$(git write-tree)" "$name")" && return 0
-    git merge --abort
+    if _bad="$(confined "$up" "$(git write-tree)" "$name")"; then prefs_back; return 0; fi
+    git merge --abort; prefs_back
     why="joining $2 would send more than $name's plain documents ($(printf '%s\n' "$_bad" | capped_line))"; return 1
   fi
+  prefs_back
   ! git rev-parse -q --verify MERGE_HEAD >/dev/null || return 2
   _w="$(layer_cross HEAD "$1" | capped_line)"
   why="git could not join $2${_w:+: changes here that are not backed up are in files it changes too ($_w)}"; return 1
 }
+# undo_join: a join half done taken back, everything here as it was. Returns 1 when git cannot.
+undo_join() { prefs_aside; _undo=0; git merge --abort 2>/dev/null || _undo=1; prefs_back; return $_undo; }
 merge_title() { sed -n 1p "$(git rev-parse --git-path MERGE_MSG)" 2>/dev/null; }
 # keep_join: the commit of a join, and what it changed here
 keep_join() { _h="$(git rev-parse HEAD)"; layer_git commit -q -m "$(merge_title)"; say_changed "$_h" HEAD; }
@@ -90,5 +96,5 @@ set_aside() {
 # aside <why>: the way out when the layer's main cannot take the work now
 aside() {
   set_aside || die "$1, and it could not go to a branch of the layer either: nothing pushed$kept"
-  echo "⚠ $1: backed up on the layer's $lb instead. The next cloud session joins it (personal-sync.sh --start); on the computer: cloud.sh bring --layer $lb"
+  echo "⚠ $1: backed up on the layer's $lb instead. Nothing for the user to do: the next cloud session joins it (personal-sync.sh --start), or a computer (cloud.sh bring --layer $lb)"
 }

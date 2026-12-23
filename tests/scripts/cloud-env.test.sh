@@ -88,6 +88,7 @@ grep -qx '/notes' "$uh/demo/.git/info/exclude" || fail "U8 the link is kept out 
 [ "$(readlink "$uh/notes")" = "$(tgt)" ] || fail "U8 the local folder is linked in the session's folder too, for the hooks"
 [ -e "$uh/.git" ] && fail "U8 nothing git-like written in the session's folder"
 out_has 'kit 0.0.0' || fail "U8 the kit's session-start jobs ran (version line): $(cat "$tmp/out")"
+out_has "personal-sync.sh --start from $uh/demo" || fail "U8 no reminder to bring what other sessions left: $(cat "$tmp/out")"
 # one repo attached: the session works in the repo; one link
 cloud_box u8b; env_run "$tmp/env.sh"
 boot "$uh/demo" notes demo "$uh/demo" || fail "U8b the bootstrap exits 0"
@@ -119,6 +120,7 @@ boot "$uh" notes demo "$uh/demo" || fail "U8d the bootstrap exits 0"
 [ "$(cat "$uh/demo/notes")" = tracked ] || fail "U8d the repo's own file is left as it was"
 [ -e "$uh/notes" ] || [ -L "$uh/notes" ] && fail "U8d no second link when the repo's is not the expected one"
 out_has 'not the link' || fail "U8d says so: $(cat "$tmp/out")"
+out_has 'personal-sync.sh --start' && fail "U8d reminds to bring documents that are not linked here: $(cat "$tmp/out")"
 # U8e a local folder named like an attached repo (the project's own folder, or the layer) is refused
 for l in demo jacquard-personal; do
   cloud_box "U8e-$l"; env_run "$tmp/env.sh"

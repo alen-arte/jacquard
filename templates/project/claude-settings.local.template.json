@@ -125,6 +125,7 @@
       "Bash(gh ruleset *)",
       "Bash(gh browse*)",
       "Bash(~/.claude/jacquard/scripts/protected-push.sh *)",
+      "Bash(~/.claude/jacquard/scripts/prefs-push.sh *)",
       "Bash(~/.claude/jacquard/scripts/push-guard.sh install --widen)",
       "Edit(/.claude/**)",
       "{{PACKAGE_INSTALL_AS_BASH_RULES}}",

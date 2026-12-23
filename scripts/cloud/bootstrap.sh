@@ -2,7 +2,8 @@
 # Jacquard: a cloud session's start, the SessionStart hook cloud/settings.py writes there. Links the project's local
 # folder to its folder in the attached personal layer inside the project's repo (the folder the environment's script
 # found), keeps that link out of git and, when the session works in the folder that holds the attached repos, links
-# it there too, for the hooks and for paths relative to the session; then runs the kit's session-start jobs as on the
+# it there too, for the hooks and for paths relative to the session; reminds Claude to bring what other sessions left
+# (each start, a resumed session and a machine made again included); then runs the kit's session-start jobs as on the
 # computer (an unusual local folder or project name skips them: says so and stops). Does nothing outside a cloud
 # session. Always exits 0.
 # Usage: bootstrap.sh <local folder> <project> <project folder>   (the hook input on stdin, passed on)
@@ -33,6 +34,7 @@ if folder_ok; then
       [ "$(readlink "$session/$l")" = "$target" ] ||
         say "$l in the session's folder is not the link to the project's folder in the personal layer, so the kit's hooks do not find its documents"
     fi
+    echo "Jacquard: a cloud session of $n. Before reading its documents, run ~/.claude/jacquard/scripts/personal-sync.sh --start from $repo: other sessions may have changed them."
   else
     say "$l in this repo is not the link to the project's folder in the personal layer, so its documents are not here (nothing else linked)"
   fi
