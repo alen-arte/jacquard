@@ -22,6 +22,7 @@ psync || fail "P1 the backup fails: $(cat "$tmp/out")"
 git --git-dir="$lr" show "main:$d/p1.md" >/dev/null 2>&1 || fail "P1 the document went up"
 mprefs | grep -q changed && fail "P1 the preferences went up without the yes"
 out_has '+rule 9 changed' && out_has "prefs-push.sh $(id)" || fail "P1 shows the change and its command: $(cat "$tmp/out")"
+psync --closing; out_has '+rule 9 changed' && ! out_has 'prefs-push.sh' || fail "P1 a closing gives the command that asks, with nobody here: $(cat "$tmp/out")"
 
 # P2 sent: a commit of their own on main, nothing else in it, and this session's copy stands on it: nothing more to say
 ppush "$(id)" || fail "P2 they do not go up: $(cat "$tmp/out")"

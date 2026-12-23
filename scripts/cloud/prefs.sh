@@ -42,6 +42,7 @@ prefs_say() {
   if [ "$_main" != none ] && [ "$_main" != "$(prefs_at HEAD)" ]; then
     echo "It changed on the layer's main too, so it cannot go up yet: personal-sync.sh --start joins both changes here, and shows the lines to send. $_only"; return 0
   fi
+  if [ "$closing" = 1 ]; then echo "$_only"; return 0; fi   # its button would ask with nobody here
   echo "Show the user these lines as they are, then what they mean, and run ~/.claude/jacquard/scripts/prefs-push.sh $(prefs_id): its approval button is their yes. If they say no, edit the file back (the - lines in, the + lines out), or every backup offers it again. $_only"
 }
 
