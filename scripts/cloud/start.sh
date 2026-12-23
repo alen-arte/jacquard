@@ -21,7 +21,7 @@ left_branches() {
     [ -n "$_fs" ] || continue
     _had="$(copied "$_base" HEAD "$_tip")"; [ "$_had" != all ] || continue
     if [ "$_had" = seen ]; then
-      echo "The layer's $_b, left by another session on $(git log -1 --format=%cs "$_tip"): $the_main already had its files as they are there and changed them since. Not joined; say it to the user in one line, in case something they decided is missing"; continue
+      echo "The layer's $_b, left by another session on $(git log -1 --format=%cs "$_tip"): $the_main already had its files as they are there and changed them since. Not joined; say it to the user in one line, in case something they decided is missing. Every start says so until they delete that branch on GitHub"; continue
     fi
     printf "The layer's %s, left by another session on %s, with:\n%s\n" "$_b" "$(git log -1 --format=%cs "$_tip")" "$(printf '%s\n' "$_fs" | plain | capped)"
     # changed on both sides, and not the same way

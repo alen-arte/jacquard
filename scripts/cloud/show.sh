@@ -10,7 +10,7 @@ show_diff() {
     function name(what) { print "  " f (what == "" ? "" : " (" what ")"); named = 1 }
     function close_file() {
       more()
-      if (open && !named) name(from != "" ? "was " from ", the same text" : gone ? "deleted" : fresh ? (binary ? "new, not text" : "new, empty") : binary ? "changed, not text" : "")
+      if (open && !named) name(from != "" ? "was " from (binary ? ", changed, not text" : ", the same text") : gone ? "deleted" : fresh ? (binary ? "new, not text" : "new, empty") : binary ? "changed, not text" : "")
     }
     /^diff --git / {
       close_file(); open = head = 1; named = binary = fresh = gone = n = 0; from = ""; m = 60

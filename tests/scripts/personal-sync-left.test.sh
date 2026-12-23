@@ -82,9 +82,16 @@ rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
 other_session "$d/note.md" "$(mshow "$d/note.md" | sed 's/line 1$/line 1 same/')"
 session l4d; psync --start || fail "L4 asks about a branch whose other change nobody touched: $(cat "$tmp/out")"
 mshow "$d/items.md" | grep -qx l4d || fail "L4 that change came: $(cat "$tmp/out")"
+# the same in the roadmap, whose index changed since with another item: nothing to ask
+rmap() { printf '# Roadmap\n<!-- status-index:start -->\n<!-- status-index:end -->\n- %s **R1 · One.** Text%s.\n\n\n\n- %s **R2 · Two.** Text.\n' "$1" "$2" "$3" > "$tmp/rm.md"; sh "$kit/scripts/roadmap-index.sh" --write "$tmp/rm.md" || fail "L4e setup: the index"; cat "$tmp/rm.md"; }
+other_session "$d/roadmap.md" "$(rmap ⬜ '' ⬜)"
+session l4e; rmap 👀 ' same' ⬜ > "$cl/$d/roadmap.md"; (cd "$cl" && git commit -q -am same); echo l4e > "$cl/$d/l4e.md"
+other_session "$d/roadmap.md" "$(rmap 👀 ' same' ⬜)"; other_session "$d/roadmap.md" "$(rmap 👀 ' same' ✅)"
+psync || fail "L4 asks about a roadmap where only the index moved: $(cat "$tmp/out")"
+mshow "$d/roadmap.md" | grep -q '✅ \*\*R2' && mshow "$d/l4e.md" >/dev/null 2>&1 || fail "L4 main has both: $(cat "$tmp/out")"
 
 # L5 a branch whose every file main already had so, and changed since, where somebody chose in a merge: not joined, and
-# said in one line; the next start has nothing new about main
+# said in one line, with what ends it
 rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
 (cd "$tmp/os" && was="$(git rev-parse main)" && git switch -q -c claude/l5 && sed 's/line 2/line 2 branch/' "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && git commit -q -am branch &&
   git switch -q -c other "$was" && sed 's/line 2/line 2 other/' "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && git commit -q -am other &&
@@ -92,6 +99,15 @@ rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
 other_session "$d/note.md" "$(cat "$tmp/chosen")"; other_session "$d/note.md" "$(sed '/line 2/d' "$tmp/chosen")"; m="$(rmain)"
 session l5; psync --start || fail "L5 fails: $(cat "$tmp/out")"
 [ "$(rmain)" = "$m" ] && [ "$(grep -c 'claude/l5' "$tmp/out")" = 1 ] || fail "L5 is not named in one line: $(cat "$tmp/out")"
+out_has 'claude/l5.*until they delete that branch' || fail "L5 does not say what ends it: $(cat "$tmp/out")"
+git --git-dir="$lr" branch -q -D claude/l5
+
+# L5b a branch that differs from what main took only in its spaces (a list item nested otherwise): not passed over
+other_session "$d/list.md" "$(printf -- '- one\n- two')"
+other_session "$d/list.md" "$(printf -- '- one\n  - nested\n- two')" claude/l5b
+other_session "$d/list.md" "$(printf -- '- one\n      - nested\n- two')"
+session l5b; psync --start; out_has 'claude/l5b' || fail "L5b passed over in silence: $(cat "$tmp/out")"
+half && (cd "$cl" && git merge --abort); git --git-dir="$lr" branch -q -D claude/l5b
 
 # L6 a history that cannot be completed does not share anything with main as it is seen: the work goes to a branch,
 # with the real reason

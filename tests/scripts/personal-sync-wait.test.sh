@@ -9,6 +9,7 @@ mshow() { git --git-dir="$lr" show "main:$1"; }
 half() { (cd "$cl" && git rev-parse -q --verify MERGE_HEAD >/dev/null); }
 session() { cloud_session "claude/$1"; cloud_link; }
 for i in 1 2 3 4 5 6 7 8 9; do echo "line $i"; done > "$p/docs/note.md"; printf 'PNG\000\001base' > "$p/docs/pic.png"
+{ printf 'PNG\000\001'; seq 1 60; } > "$p/docs/large.png"
 commit_layer base; (cd "$layer" && git push -q origin main)
 
 # cut_at <git command>: the script is killed when it first runs that command against GitHub
@@ -73,15 +74,31 @@ cut_at git-receive-pack; psync >/dev/null 2>&1; rm -f "$tmp/on-git"; half || fai
 in_cloud "$cs" timeout 20 sh "$sync" --closing > "$tmp/out" 2>&1 || fail "W3b the closing fails: $(cat "$tmp/out")"
 ! half && cmp -s "$tmp/n" "$cl/$d/note.md" && [ "$(rmain)" = "$m" ] && [ -n "$(git --git-dir="$lr" for-each-ref refs/heads/claude/w3b)" ] || fail "W3b the closing leaves it half done, or the work only here: $(cat "$tmp/out")"
 
+# W5 a conflict cut half way and settled before the script could show it: the settled text stays, added to git or not
+git --git-dir="$lr" branch -q -D claude/w3b
+for how in left added; do
+  s="w5$how"; session "$s"; n="$(cat "$cl/$d/note.md" | sed "s/line 7.*/line 7 theirs $how/")"; sed_i "s/line 7.*/line 7 mine $how/" "$cl/$d/note.md"; other_session "$d/note.md" "$n"; m="$(rmain)"
+  cut_at git-receive-pack; psync >/dev/null 2>&1; rm -f "$tmp/on-git"; half || fail "W5 setup: it was not cut half way"
+  printf 'settled %s\n' "$how" > "$cl/$d/note.md"; [ "$how" = left ] || (cd "$cl" && git add -- "$d/note.md")
+  psync --closing; [ $? = 3 ] && grep -qx "settled $how" "$cl/$d/note.md" && out_has 'nothing was touched' || fail "W5 ($how) the closing loses it: $(cat "$tmp/out")"
+  psync; [ $? = 3 ] && [ "$(rmain)" = "$m" ] && grep -qx "settled $how" "$cl/$d/note.md" || fail "W5 ($how) the settled text is lost, or goes up unseen: $(cat "$tmp/out")"
+  [ "$how" = added ] || grep -q 'theirs left' "$cl/$d/note.md.from-main" || fail "W5 the other side is not beside it: $(cat "$tmp/out")"
+  rm -f "$cl/$d/note.md.from-main"; psync --settled || fail "W5 ($how) the yes does not go on: $(cat "$tmp/out")"
+  mshow "$d/note.md" | grep -qx "settled $how" || fail "W5 ($how) main has it"
+  git --git-dir="$lr" branch -q -D "claude/$s"
+  for i in 1 2 3 4 5 6 7 8 9; do echo "line $i"; done > "$tmp/n"; other_session "$d/note.md" "$(cat "$tmp/n")"
+done
+
 # W4 what waits names every change, those with no lines to show too: an image, an empty file, a new name for the same
 # text, and a file written while it waited
 session w4; sed_i 's/line 5/line 5 TRIMMED/' "$cl/$d/note.md"; cp "$tmp/refuse" "$lr/hooks/pre-receive"; psync; rm -f "$lr/hooks/pre-receive"
 rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
 (cd "$tmp/os" && git commit -q --allow-empty -m computer && git cherry-pick origin/claude/w4 >/dev/null && sed 's/ TRIMMED//' "$d/note.md" > "$tmp/n" && cat "$tmp/n" > "$d/note.md" && git commit -q -am trim && git push -q origin main) || fail "W4 setup"
 printf 'PNG\000\001w4' > "$cl/$d/pic.png"; printf 'PNG\000\001new' > "$cl/$d/new.png"; : > "$cl/$d/w4-empty.md"; mv "$cl/$d/w2.md" "$cl/$d/w4 moved.md"
+mv "$cl/$d/large.png" "$cl/$d/larger.png"; echo more >> "$cl/$d/larger.png"
 psync; [ $? = 3 ] || fail "W4 does not wait: $(cat "$tmp/out")"
 echo x > "$cl/$d/w4-later.md"; psync
-for what in 'docs/pic.png (changed, not text)' 'docs/new.png (new, not text)' 'docs/w4-empty.md (new, empty)' 'docs/w4 moved.md (was projects/demo/docs/w2.md, the same text)' 'docs/w4-later.md (new, written while it waited)'; do
+for what in 'docs/pic.png (changed, not text)' 'docs/new.png (new, not text)' 'docs/w4-empty.md (new, empty)' 'docs/w4 moved.md (was projects/demo/docs/w2.md, the same text)' 'docs/w4-later.md (new, written while it waited)' 'docs/larger.png (was projects/demo/docs/large.png, changed, not text)'; do
   out_has "$what" || fail "W4 does not name $what: $(cat "$tmp/out")"
 done
 [ "$(grep -c 'docs/note.md$' "$tmp/out")" = 1 ] || fail "W4 a file with lines is named once: $(cat "$tmp/out")"

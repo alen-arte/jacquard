@@ -55,16 +55,23 @@ done
 
 # H4 a crossed history that is right: from the older of the two points in common, another project's change that came
 # through main shows as this side's. It goes up
-export GIT_COMMITTER_DATE='2037-01-01T00:00:00Z'; other_session "$d/h4.md" mine claude/h4; unset GIT_COMMITTER_DATE   # S1, on the session's branch, the one git names first
-other_session projects/other/h4.md theirs   # M1, on main
-rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
-(cd "$tmp/os" && git merge -q --no-edit origin/claude/h4 && echo more > projects/other/h4b.md && git add -A && git commit -q -m more) || fail "H4 setup"
-session h4; (cd "$cl" && git fetch -q --unshallow origin main && git switch -q -C claude/h4 origin/claude/h4 && git merge -q --no-edit origin/main) || fail "H4 setup: the join"
-(cd "$tmp/os" && git push -q origin main)
-[ "$(cd "$cl" && git fetch -q origin main && git merge-base --all HEAD FETCH_HEAD | grep -c .)" = 2 ] || fail "H4 setup: the history is not crossed"
+cross() { # <session> <how the session joins main>: both join the same two commits, each by itself
+  export GIT_COMMITTER_DATE='2037-01-01T00:00:00Z'; other_session "$d/$1.md" mine "claude/$1"; unset GIT_COMMITTER_DATE   # S1, on the session's branch, the one git names first
+  other_session "projects/other/$1.md" theirs   # M1, on main
+  rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
+  (cd "$tmp/os" && git merge -q --no-edit "origin/claude/$1" && echo more > "projects/other/$1b.md" && git add -A && git commit -q -m more) || fail "$1 setup"
+  session "$1"; (cd "$cl" && git fetch -q --unshallow origin main && git switch -q -C "claude/$1" "origin/claude/$1" && git merge -q --no-edit $2 origin/main) || fail "$1 setup: the join"
+  (cd "$tmp/os" && git push -q origin main)
+  [ "$(cd "$cl" && git fetch -q origin main && git merge-base --all HEAD FETCH_HEAD | grep -c .)" = 2 ] || fail "$1 setup: the history is not crossed"
+}
+cross h4 ''
 echo h4 > "$cl/$d/h4c.md"; psync || fail "H4 stops: $(cat "$tmp/out")"
 mshow "$d/h4c.md" >/dev/null 2>&1 && mshow projects/other/h4b.md >/dev/null 2>&1 || fail "H4 main has both: $(cat "$tmp/out")"
 git --git-dir="$lr" branch -q -D claude/h4
+# the same with a join by hand that undid the other project's work: main stays, and nobody is told a session will join it
+cross h4x '-s ours'; echo x > "$cl/$d/h4x2.md"; m="$(rmain)"; psync
+[ "$(rmain)" = "$m" ] && ! half && out_has 'other/h4x.md' && ! out_has 'Nothing for the user to do' || fail "H4 work undone by hand goes up, or is said to wait for the next session: $(cat "$tmp/out")"
+git --git-dir="$lr" branch -q -D claude/h4x
 
 # H5 the history cut short hides a key added and deleted before the cut, with the session ahead of main: completed first
 rm -rf "$tmp/os"; git clone -q "$lurl" "$tmp/os"
@@ -97,9 +104,11 @@ session h7; other_session "$d/note.md" "$(mshow "$d/note.md" | sed 's/line 5/lin
 sed_i 's/line 5/line 5 mine/' "$cl/$d/note.md"; psync; [ $? = 3 ] || fail "H7 setup: $(cat "$tmp/out")"
 (cd "$cl" && git add -A && git commit -q -m 'by hand'); psync; psync --settled
 [ "$(rmain)" = "$m" ] && out_has "$d/note.md" && out_has 'two versions' || fail "H7 the marks reach main, or it does not say what to do: $(cat "$tmp/out")"
-psync && fail "H7 a second run sends the marks"
+psync; [ $? = 3 ] && [ "$(rmain)" = "$m" ] || fail "H7 a second run sends the marks, or forgets the yes is pending: $(cat "$tmp/out")"
 sed '/^<<<<<<< /d; /^=======$/,/^>>>>>>> /d' "$cl/$d/note.md" > "$tmp/n"; cat "$tmp/n" > "$cl/$d/note.md"
-psync || fail "H7 settled, it does not go up: $(cat "$tmp/out")"
+echo later > "$cl/$d/h7-later.md"; psync; [ $? = 3 ] && [ "$(rmain)" = "$m" ] || fail "H7 the settled text goes up without the yes: $(cat "$tmp/out")"
+out_has '+line 5 mine' && out_has 'h7-later.md (new' || fail "H7 what would go up is not all shown: $(cat "$tmp/out")"
+psync --settled || fail "H7 settled, it does not go up: $(cat "$tmp/out")"
 mshow "$d/note.md" | grep -q 'line 5 mine' || fail "H7 main has what was settled"
 session h7b; printf 'An example:\n<<<<<<< one\na\n=======\nb\n>>>>>>> two\n' > "$cl/$d/h7-example.md"; psync || fail "H7 an example of marks stops the backup: $(cat "$tmp/out")"
 

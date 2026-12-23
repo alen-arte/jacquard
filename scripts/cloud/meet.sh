@@ -37,9 +37,11 @@ merge_own() {
   git -c core.quotePath=false diff-tree -c -r --raw --no-renames --no-commit-id "$1" -- ":(exclude)$prefs_file" |
     awk -F '\t' '{ n = $1; gsub(/[^:]/, "", n); n = length(n); k = split($1, m, " "); name = substr($0, length($1) + 2); print ":0 " m[n + 1] " 0 0 X\t" name }'
 }
-# merge_marks <from> <tip>: the files that merges only tip has wrote themselves, and that still hold two versions at tip
+# merge_files <from> <tip>: the files that merges only tip has wrote themselves, named as git lists them
+merge_files() { for _c in $(git rev-list --merges "$1..$2"); do merge_own "$_c"; done | cut -f2- | sort -u; }
+# merge_marks <from> <tip>: those that still hold two versions at tip
 merge_marks() {
-  for _c in $(git rev-list --merges "$1..$2"); do merge_own "$_c"; done | cut -f2- | sort -u | while IFS= read -r _f; do
+  merge_files "$1" "$2" | while IFS= read -r _f; do
     _f="$(unquoted "$_f")" || continue
     ! git cat-file blob "$2:$_f" 2>/dev/null | marked || printf '%s\n' "$_f"
   done
@@ -69,15 +71,17 @@ in_place() {
 }
 
 # join <commit> <what>: merges it into the session's branch, without the commit. Returns 0: joined, waiting for
-# keep_join; 1: not joined, everything as it was, the reason in why; 2: the same lines changed on both sides, half done
+# keep_join; 1: not joined, everything as it was, the reason in why (stuck=1: it is in what was written, so no other
+# session could join it either); 2: the same lines changed on both sides, half done
 join() {
+  stuck=0
   _w="$(in_place "$1")"
   [ -z "$_w" ] || { why="$2 brings files that are already here and git does not follow ($_w): move or rename them here first"; return 1; }
   if [ "$closing" = 1 ] && prefs_clash "$1"; then why="the same lines of $prefs_file changed here and in $2, and nobody is here to choose"; return 1; fi
   prefs_aside "$1"
   if layer_git merge -q --no-commit --no-ff -m "$merge_mark $2" "$1" >/dev/null 2>&1; then
     if _bad="$(confined "$up" "$(git write-tree)" "$name")"; then prefs_back; return 0; fi
-    git merge --abort; prefs_back
+    git merge --abort; prefs_back; stuck=1
     why="joining $2 would send more than $name's plain documents ($(printf '%s\n' "$_bad" | capped_line))"; return 1
   fi
   prefs_back
@@ -107,5 +111,8 @@ set_aside() {
 # aside <why>: the way out when the layer's main cannot take the work now
 aside() {
   set_aside || die "$1, and it could not go to a branch of the layer either: nothing pushed$kept"
+  if [ "${stuck:-0}" = 1 ]; then
+    echo "⚠ $1: nothing went to the layer's main. This session's work is safe on the layer's $lb, but no session can join it as it is. Tell the user: a new session, with these documents' text carried over by hand"; return 0
+  fi
   echo "⚠ $1: backed up on the layer's $lb instead. Nothing for the user to do: the next cloud session joins it (personal-sync.sh --start), or a computer (cloud.sh bring --layer $lb)"
 }

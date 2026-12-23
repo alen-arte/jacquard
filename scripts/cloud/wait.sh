@@ -13,16 +13,30 @@ side() { case "$(merge_title)" in *"$the_main") echo MERGE_HEAD ;; *) echo HEAD 
 # show_join: what the join, as the files are now, changes in this project's documents on the layer's main, with the new
 # files that would go up with the yes
 show_join() {
-  echo "What it changes on the layer's main:"; show_diff "$(side)" -- "projects/$name"
-  git -c core.quotePath=false ls-files -o --exclude-standard -- "projects/$name" | grep -v '\.from-main$' | plain | sed 's/^/  /; s/$/ (new, written while it waited)/' | capped 30
+  echo "What it changes on the layer's main:"; show_diff "$(side)" -- "projects/$name"; show_new
 }
+show_new() { git -c core.quotePath=false ls-files -o --exclude-standard -- "projects/$name" | grep -v '\.from-main$' | plain | sed 's/^/  /; s/$/ (new, written while it waited)/' | capped 30; }
 # safe_on: this session's own commits to a claude/ branch, and where they are, in safe
 safe_on() {
   if set_aside; then safe="This session's own commits are safe on the layer's $lb."
   else safe="⚠ This session's commits could not go up: they are only on this machine."; fi
 }
-# back_or_stay: in an Away block's closing, the join taken back; when git cannot, it stays as it is and the run stops
-back_or_stay() { undo_join || { echo "⚠ a join is half done, and files changed since: nothing was touched or backed up, and this session's changes are only on this machine"; exit 3; }; }
+# own_text <file>: 0 when a file of a conflict holds neither git's marks nor the text of one side: somebody settled it
+own_text() {
+  [ -f "$1" ] && ! marked < "$1" || return 1
+  _id="$(git hash-object -- "$1")"
+  [ "$_id" != "$(git rev-parse -q --verify ":2:$1")" ] && [ "$_id" != "$(git rev-parse -q --verify ":3:$1")" ]
+}
+# settled_here: 0 when a conflict whose run was cut before it was shown has files settled since, added to git or not:
+# taking the join back would lose that text
+settled_here() {
+  git -c core.quotePath=false ls-files -u | cut -f2 | sort -u > "$tmpd/unmerged"
+  [ -s "$tmpd/unmerged" ] || { sed 1d "$(git rev-parse --git-path MERGE_MSG)" | grep -q '^[^A-Za-z]*Conflicts:$'; return; }
+  while IFS= read -r _f; do _f="$(unquoted "$_f")" || continue; ! own_text "$_f" || return 0; done < "$tmpd/unmerged"
+  return 1
+}
+# back_or_stay: in an Away block's closing, the join taken back; when that would lose text, it stays as it is and the run stops
+back_or_stay() { { ! settled_here && undo_join; } || { echo "⚠ a join is half done, and files changed since: nothing was touched or backed up, and this session's changes are only on this machine"; exit 3; }; }
 # hold <why>: a clean join that waits: this session's commits go up on a branch when main was what came in, then it is
 # shown. In an Away block's closing nobody is there to say yes: all goes back, and returns 0.
 hold() {
@@ -49,6 +63,9 @@ both_sides() {
     END { for (i = 1; i <= n; i++) print s[o[i]] "\t" o[i] }' > "$tmpd/both"
   while IFS="$tab" read -r _s _f; do
     _f="$(unquoted "$_f")" || continue
+    case "$_s" in *3)   # a run cut half way, and the file settled since: that text stays
+      ! own_text "$_f" || { git cat-file blob ":3:$_f" > "$_f.from-main"; echo "$_f: as it was settled here; the other side's is $_f.from-main"; continue; } ;;
+    esac
     case "$_s" in
       *2*3)
         if [ -f "$_f" ] && marked < "$_f"; then echo "$_f: both inside, between <<<<<<< and >>>>>>> (this session's first)"
@@ -91,7 +108,7 @@ settle() {
     if [ -n "$(git ls-files -u)" ]; then
       layer_head any; branch="$lbranch"; remote="$lrem"
       both_sides "${_title#"$merge_mark "}"
-    elif ! undo_join; then
+    elif settled_here || ! undo_join; then
       layer_head any; branch="$lbranch"; remote="$lrem"
       hold "A join was cut half way (${_title#"$merge_mark "}) and files changed since, so it cannot be done again"
     fi
@@ -111,15 +128,23 @@ settle() {
   finish_waiting "$@"
 }
 # by_hand: a join that waited for the user's yes and was then finished by hand (git commit in the layer) has not had it:
-# shown, exit 3, until --settled. One taken back by hand waits no more
+# shown, exit 3, until --settled, which counts only once no file of it holds two versions: a yes is to a text the user
+# can read. One taken back by hand waits no more
 by_hand() {
   _asked="$(cat "$(wait_mark)" 2>/dev/null || true)"
   if [ -z "$_asked" ]; then [ "$settled" = 0 ] || echo "No join is waiting."; return 0; fi
-  if [ "$settled" = 1 ] || ! git merge-base --is-ancestor "$_asked" HEAD 2>/dev/null; then rm -f "$(wait_mark)"; return 0; fi
+  if ! git merge-base --is-ancestor "$_asked" HEAD 2>/dev/null; then rm -f "$(wait_mark)"; return 0; fi
   [ "$closing" = 0 ] || { echo "⚠ a join is waiting for the user's yes: nothing was backed up, and this session's changes are only on this machine"; exit 3; }
   layer_head any
+  merge_files "refs/remotes/$lrem/main" HEAD > "$tmpd/joined"
+  _left="$(two_versions | sort -u | plain | capped 30)"
+  if [ -n "$_left" ]; then
+    printf 'Nothing done: a join that waited was finished by hand (git commit), and these files still hold two versions, between <<<<<<< and >>>>>>>:\n%s\n' "$_left"
+    echo "Write in each what should stay (marks that are only an example: indent them). $after_yes"; exit 3
+  fi
+  if [ "$settled" = 1 ]; then rm -f "$(wait_mark)"; return 0; fi
   echo "Nothing done: a join that waited for the user's yes was finished by hand (git commit), and has not had it. What it changes on the layer's main:"
-  show_diff "refs/remotes/$lrem/main" -- "projects/$name"
+  show_diff "refs/remotes/$lrem/main" -- "projects/$name"; show_new
   echo "$after_yes"; exit 3
 }
 # two_versions: this project's files still waiting for a choice: a .from-main left beside, or git's marks inside a file
